@@ -1,1 +1,29 @@
+Q: How do I reset my password?
+A: Go to the login page, click "Forgot password", and enter your account email. You will receive a reset link that expires after 30 minutes.
 
+Q: What are your support hours?
+A: Our support team is available Monday to Friday, 9:00 AM to 6:00 PM UTC. Messages sent outside these hours are answered the next business day.
+
+Q: How can I cancel my subscription?
+A: Open Settings, choose Billing, and click "Cancel subscription". Your plan stays active until the end of the current billing period.
+
+Q: Do you offer refunds?
+A: Yes. We refund any payment within 14 days of purchase if you contact support with your order number. After 14 days, refunds are not available.
+
+Q: Which payment methods do you accept?
+A: We accept Visa, Mastercard, American Express, and PayPal. We do not accept cryptocurrency or bank checks.
+
+Q: How do I change my email address?
+A: Go to Settings, then Profile, and enter your new email. We send a confirmation link to the new address, and the change completes when you click it.
+
+Q: Is my data encrypted?
+A: Yes. All data is encrypted in transit with TLS 1.3 and at rest with AES-256. We never sell customer data to third parties.
+
+Q: How do I contact support?
+A: Email support@acme-example.com or use the chat widget in the bottom-right corner of the dashboard. Include your account email so we can find your account quickly.
+
+Q: Can I upgrade or downgrade my plan?
+A: Yes. Go to Settings, then Billing, then Change plan. Upgrades apply immediately with prorated charges. Downgrades apply at the next billing date.
+
+Q: What happens to my data after I delete my account?
+A: Your data is permanently deleted within 30 days of account deletion. You can request an export before deleting by emailing support.
