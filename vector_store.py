@@ -1,0 +1,137 @@
+from dataclasses import dataclass
+from functools import lru_cache
+
+import chromadb
+import numpy as np
+from chromadb.config import Settings
+
+import config
+
+
+@dataclass
+class RetrievedChunk:
+    chunk_id: str
+    title: str
+    text: str
+    distance: float
+    similarity: float
+    relevant: bool
+
+
+@dataclass
+class Points:
+    ids: list
+    titles: list
+    matrix: np.ndarray
+
+
+@lru_cache(maxsize=1)
+def _db():
+    return chromadb.PersistentClient(
+        path=config.CHROMA_DIR,
+        settings=Settings(anonymized_telemetry=False),
+    )
+
+
+def get_collection():
+    try:
+        return _db().get_collection(config.COLLECTION)
+    except Exception:
+        return None
+
+
+def index_problem():
+    collection = get_collection()
+    if collection is None or collection.count() == 0:
+        return "empty"
+    if (collection.metadata or {}).get("embed_model") != config.EMBED_MODEL:
+        return "mismatch"
+    return None
+
+
+def count():
+    collection = get_collection()
+    return collection.count() if collection else 0
+
+
+def replace_collection(texts, embeddings, titles):
+    db = _db()
+    try:
+        db.delete_collection(config.COLLECTION)
+    except Exception:
+        pass
+    collection = db.create_collection(
+        config.COLLECTION,
+        metadata={"hnsw:space": "cosine", "embed_model": config.EMBED_MODEL},
+    )
+    collection.add(
+        ids=[f"faq-{index}" for index in range(len(texts))],
+        documents=texts,
+        embeddings=embeddings,
+        metadatas=[{"title": title} for title in titles],
+    )
+
+
+def retrieve(query_vector, k, max_distance):
+    collection = get_collection()
+    if collection is None or collection.count() == 0:
+        return []
+    result = collection.query(
+        query_embeddings=[query_vector],
+        n_results=min(k, collection.count()),
+        include=["documents", "distances", "metadatas"],
+    )
+    chunks = []
+    for chunk_id, text, distance, meta in zip(
+        result["ids"][0],
+        result["documents"][0],
+        result["distances"][0],
+        result["metadatas"][0],
+    ):
+        chunks.append(
+            RetrievedChunk(
+                chunk_id=chunk_id,
+                title=(meta or {}).get("title", ""),
+                text=text,
+                distance=float(distance),
+                similarity=float(1 - distance),
+                relevant=distance <= max_distance,
+            )
+        )
+    return chunks
+
+
+def load_points():
+    collection = get_collection()
+    data = collection.get(include=["embeddings", "metadatas"])
+    matrix = np.asarray(data["embeddings"], dtype=float)
+    titles = [(meta or {}).get("title", "") for meta in data["metadatas"]]
+    return Points(ids=list(data["ids"]), titles=titles, matrix=matrix)
+
+
+def _project_2d(matrix, query):
+    stacked = np.vstack([matrix, query])
+    centered = stacked - stacked.mean(axis=0)
+    _, _, components = np.linalg.svd(centered, full_matrices=False)
+    coords = centered @ components[:2].T
+    if coords.shape[1] < 2:
+        padding = np.zeros((coords.shape[0], 2 - coords.shape[1]))
+        coords = np.hstack([coords, padding])
+    return coords
+
+
+def build_views(points, query_vector, chunks):
+    query = np.asarray(query_vector, dtype=float)
+    norms = np.linalg.norm(points.matrix, axis=1) * np.linalg.norm(query) + 1e-12
+    similarities = points.matrix @ query / norms
+    labels = [f"{index + 1}. {title[:38]}" for index, title in enumerate(points.titles)]
+    similarity_rows = list(zip(labels, [float(value) for value in similarities]))
+
+    used = {chunk.chunk_id for chunk in chunks if chunk.relevant}
+    coords = _project_2d(points.matrix, query)
+    map_rows = [
+        (float(x), float(y), "used" if chunk_id in used else "faq")
+        for (x, y), chunk_id in zip(coords[:-1], points.ids)
+    ]
+    map_rows.append((float(coords[-1][0]), float(coords[-1][1]), "query"))
+    return map_rows, similarity_rows
