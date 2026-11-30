@@ -1,3 +1,6 @@
 streamlit>=1.40
 chromadb>=0.5
 ollama>=0.4
+numpy
+pandas
+python-dotenv
