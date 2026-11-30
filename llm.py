@@ -1,0 +1,104 @@
+from __future__ import annotations
+
+import time
+from dataclasses import dataclass, field
+
+import ollama
+
+import config
+import security
+
+_client = None
+
+
+@dataclass
+class HealthStatus:
+    ok: bool
+    code: str = "ok"
+    detail: str = ""
+
+
+@dataclass
+class EmbeddingResult:
+    vector: list
+    prompt_tokens: int | None
+    millis: float
+
+
+@dataclass
+class GenerationRecord:
+    pieces: list = field(default_factory=list)
+    prompt_tokens: int | None = None
+    output_tokens: int | None = None
+    total_seconds: float | None = None
+    eval_seconds: float | None = None
+
+    @property
+    def tokens_per_second(self):
+        if self.output_tokens and self.eval_seconds:
+            return self.output_tokens / self.eval_seconds
+        return None
+
+
+def client():
+    global _client
+    if security.check_host(config.OLLAMA_HOST):
+        raise RuntimeError("Remote Ollama hosts are disabled.")
+    if _client is None:
+        _client = ollama.Client(host=config.OLLAMA_HOST, timeout=config.OLLAMA_TIMEOUT)
+    return _client
+
+
+def health_check():
+    if security.check_host(config.OLLAMA_HOST):
+        return HealthStatus(False, "host", config.OLLAMA_HOST)
+    try:
+        installed = {model.model for model in client().list().models}
+    except Exception as exc:
+        return HealthStatus(False, "unreachable", str(exc))
+    missing = [
+        name
+        for name in (config.CHAT_MODEL, config.EMBED_MODEL)
+        if not any(found == name or found.startswith(name + ":") for found in installed if found)
+    ]
+    if missing:
+        return HealthStatus(False, "missing", " && ".join(f"ollama pull {name}" for name in missing))
+    return HealthStatus(True)
+
+
+def embed(text):
+    started = time.perf_counter()
+    response = client().embed(model=config.EMBED_MODEL, input=text)
+    millis = (time.perf_counter() - started) * 1000
+    return EmbeddingResult(
+        vector=list(response.embeddings[0]),
+        prompt_tokens=getattr(response, "prompt_eval_count", None),
+        millis=millis,
+    )
+
+
+def embed_batch(texts, size=16):
+    vectors = []
+    for start in range(0, len(texts), size):
+        response = client().embed(model=config.EMBED_MODEL, input=texts[start : start + size])
+        vectors.extend(list(vector) for vector in response.embeddings)
+    return vectors
+
+
+def stream_chat(messages, record):
+    stream = client().chat(
+        model=config.CHAT_MODEL,
+        messages=messages,
+        stream=True,
+        options={"temperature": 0, "num_predict": config.MAX_NEW_TOKENS},
+    )
+    for chunk in stream:
+        piece = chunk.message.content or ""
+        if piece:
+            record.pieces.append(piece)
+            yield piece
+        if chunk.done:
+            record.prompt_tokens = chunk.prompt_eval_count
+            record.output_tokens = chunk.eval_count
+            record.total_seconds = (chunk.total_duration or 0) / 1e9 or None
+            record.eval_seconds = (chunk.eval_duration or 0) / 1e9 or None
