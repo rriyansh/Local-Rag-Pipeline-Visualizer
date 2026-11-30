@@ -1,113 +1,257 @@
-"""Streamlit UI that shows every RAG pipeline step for each query."""
+import time
+from dataclasses import dataclass
 
 import streamlit as st
 
 import config
+import i18n
 import ingest
+import llm
 import rag
+import security
+import text_processing
+import ui_components as ui
+import vector_store
 
-st.set_page_config(page_title="Local RAG Pipeline Visualizer", page_icon="🔍", layout="wide")
-st.title("🔍 Local RAG Pipeline Visualizer")
-st.caption("100% offline: Ollama + ChromaDB. Answers come only from the local FAQ data.")
+st.set_page_config(page_title="Local RAG Pipeline Visualizer V2", page_icon="🔍", layout="wide")
 
-# ---------------------------- sidebar ----------------------------
-with st.sidebar:
-    st.header("Settings")
-    top_k = st.slider("Chunks to retrieve (top-k)", 1, 5, config.TOP_K)
-    max_distance = st.slider(
-        "Relevance cutoff (cosine distance)", 0.1, 1.0, config.MAX_DISTANCE, 0.01,
-        help="Chunks farther than this are treated as irrelevant. Lower = stricter.",
+
+@dataclass
+class Settings:
+    top_k: int
+    cutoff: float
+    answer_lang: str
+    show_help: bool
+
+
+@st.cache_data(ttl=5, show_spinner=False)
+def cached_health():
+    return llm.health_check()
+
+
+def health_message(status, t):
+    if status.code == "host":
+        return t("err_host")
+    if status.code == "missing":
+        return t("err_missing", commands=status.detail)
+    return t("err_unreachable")
+
+
+def build_sidebar():
+    with st.sidebar:
+        lang = st.selectbox(
+            "🌐 Language / Idioma / भाषा",
+            list(i18n.LANGUAGES),
+            format_func=i18n.LANGUAGES.get,
+            key="ui_lang",
+        )
+        t = i18n.translator(lang)
+        view = st.radio(
+            "view",
+            ["chat", "kb", "guide"],
+            format_func=lambda key: t(f"tab_{key}"),
+            label_visibility="collapsed",
+            key="view",
+        )
+        st.divider()
+        st.subheader(t("settings"))
+        answer_lang = st.selectbox(
+            t("answer_language"),
+            ["auto", *i18n.LANGUAGES],
+            format_func=lambda key: t("answer_auto") if key == "auto" else i18n.LANGUAGES[key],
+            key="answer_lang",
+        )
+        top_k = st.slider(t("top_k"), 1, 5, config.TOP_K, key="top_k")
+        cutoff = st.slider(
+            t("cutoff"), 0.10, 1.00, config.MAX_DISTANCE, 0.01, help=t("cutoff_help"), key="cutoff"
+        )
+        show_help = st.toggle(t("show_help"), value=True, key="show_help")
+        st.divider()
+        status = cached_health()
+        if status.ok:
+            st.success(t("ollama_ok"))
+        st.caption(f"Chat: `{config.CHAT_MODEL}`  \nEmbeddings: `{config.EMBED_MODEL}`")
+        st.caption(f"Host: `{config.OLLAMA_HOST}`")
+        if st.button(t("clear_chat")):
+            st.session_state.history = []
+            st.rerun()
+    return t, view, Settings(top_k, cutoff, answer_lang, show_help), status
+
+
+def finish(trace, answer, outcome):
+    trace.answer = answer
+    trace.outcome = outcome
+    history = st.session_state.history
+    history.append({"role": "assistant", "content": answer, "trace": trace})
+    del history[:-20]
+
+
+def run_pipeline(trace, t, settings):
+    allowed = trace.verdict.allowed
+    with st.status(t("s1"), expanded=True) as box:
+        ui.render_security(trace, t, settings.show_help)
+        box.update(
+            label=f"{t('s1')} {'✅' if allowed else '⛔'}",
+            state="complete" if allowed else "error",
+        )
+    if not allowed:
+        st.markdown(t("blocked"))
+        finish(trace, t("blocked"), "blocked")
+        return
+
+    with st.status(t("s2"), expanded=True) as box:
+        trace.cleaning = text_processing.clean(trace.query)
+        ui.render_cleaning(trace, t, settings.show_help)
+        box.update(label=f"{t('s2')} ✅", state="complete")
+    cleaned = trace.cleaning.cleaned
+
+    with st.status(t("s3"), expanded=True) as box:
+        trace.tokens = text_processing.tokenize(cleaned)
+        ui.render_tokens(trace, t, settings.show_help)
+        box.update(label=f"{t('s3')} ✅", state="complete")
+
+    with st.status(t("s4"), expanded=True) as box:
+        trace.embedding = llm.embed(cleaned)
+        ui.render_embedding(trace, t, settings.show_help)
+        box.update(label=f"{t('s4')} ✅", state="complete")
+
+    with st.status(t("s5"), expanded=True) as box:
+        vector = trace.embedding.vector
+        trace.chunks = vector_store.retrieve(vector, settings.top_k, settings.cutoff)
+        trace.map_rows, trace.similarity_rows = vector_store.build_views(
+            vector_store.load_points(), vector, trace.chunks
+        )
+        ui.render_retrieval(trace, t, settings.show_help)
+        relevant = [chunk for chunk in trace.chunks if chunk.relevant]
+        box.update(label=f"{t('s5')} ✅ ({len(relevant)})", state="complete")
+
+    if not relevant:
+        st.info(t("no_relevant"))
+        st.markdown(t("refusal"))
+        finish(trace, t("refusal"), "no_context")
+        return
+
+    with st.status(t("s6"), expanded=True) as box:
+        trace.messages = rag.build_messages(relevant, cleaned, settings.answer_lang)
+        ui.render_prompt(trace, t, settings.show_help)
+        box.update(label=f"{t('s6')} ✅", state="complete")
+
+    trace.record = llm.GenerationRecord()
+    placeholder = st.empty()
+    placeholder.caption(t("generating"))
+    buffer = ""
+    for piece in llm.stream_chat(trace.messages, trace.record):
+        buffer += piece
+        if config.NO_ANSWER_MARKER.startswith(buffer.strip()):
+            continue
+        placeholder.markdown(security.strip_links(buffer) + " ▌")
+
+    final = buffer.strip()
+    refused = (
+        not final
+        or config.NO_ANSWER_MARKER in final
+        or security.leaks_prompt(final, trace.messages[0]["content"])
     )
-    st.divider()
-    st.write(f"**Chat model:** `{config.CHAT_MODEL}`")
-    st.write(f"**Embedding model:** `{config.EMBED_MODEL}`")
-    if st.button("Re-ingest FAQs"):
-        with st.spinner("Embedding FAQs locally..."):
-            count = ingest.run()
-        st.success(f"Ingested {count} chunks.")
+    answer = t("refusal") if refused else security.strip_links(final)
+    placeholder.markdown(answer)
 
-error = rag.check_ollama()
-if error:
-    st.error(error)
-    st.stop()
+    with st.status(t("s7"), expanded=True) as box:
+        ui.render_generation(trace, t, settings.show_help)
+        box.update(label=f"{t('s7')} ✅", state="complete")
+    finish(trace, answer, "refused" if refused else "answered")
 
-if rag.get_collection().count() == 0:
-    st.warning("The vector store is empty. Click **Re-ingest FAQs** in the sidebar.")
-    st.stop()
 
-# ---------------------------- chat history ----------------------------
-if "history" not in st.session_state:
-    st.session_state.history = []
-
-for item in st.session_state.history:
-    with st.chat_message(item["role"]):
-        st.markdown(item["content"])
-
-# ---------------------------- pipeline ----------------------------
-query = st.chat_input("Ask a customer support question...")
-
-if query:
-    st.session_state.history.append({"role": "user", "content": query})
+def answer_query(query, t, settings):
+    history = st.session_state.history
+    history.append({"role": "user", "content": security.strip_links(query)})
     with st.chat_message("user"):
-        st.markdown(query)
+        st.markdown(history[-1]["content"])
+
+    now = time.time()
+    stamps = st.session_state.setdefault("request_times", [])
+    verdict = security.inspect(query)
+    if verdict.allowed:
+        verdict = security.check_rate(stamps, now)
+        if verdict.allowed:
+            stamps.append(now)
+    trace = rag.Trace(query=query, verdict=verdict)
 
     with st.chat_message("assistant"):
-        # Step 1: text cleansing
-        with st.status("Step 1: Text cleansing", expanded=True) as s1:
-            cleaned = rag.clean_text(query)
-            col_a, col_b = st.columns(2)
-            col_a.markdown("**Raw input**")
-            col_a.code(cleaned.raw, language=None)
-            col_b.markdown("**Cleaned text**")
-            col_b.code(cleaned.cleaned, language=None)
-            if cleaned.removed_chars:
-                st.write("Removed characters:", " ".join(f"`{c}`" for c in cleaned.removed_chars))
-            else:
-                st.write("No special characters needed removal.")
-            s1.update(label="Step 1: Text cleansing ✅", state="complete")
+        try:
+            run_pipeline(trace, t, settings)
+        except Exception as exc:
+            message = t("err_runtime", error=str(exc))
+            st.error(message)
+            finish(trace, message, "error")
 
-        # Step 2: embedding generation
-        with st.status("Step 2: Embedding generation (local)", expanded=True) as s2:
-            st.write(f"Converting text to a vector with `{config.EMBED_MODEL}` via Ollama...")
-            vec = rag.embed(cleaned.cleaned)
-            info = rag.vector_summary(vec)
-            c1, c2, c3 = st.columns(3)
-            c1.metric("Dimensions", info["dimensions"])
-            c2.metric("Vector norm", info["norm"])
-            c3.metric("Model", info["model"])
-            st.write("First 8 values:", info["first_values"])
-            s2.update(label="Step 2: Embedding generation ✅", state="complete")
 
-        # Step 3: retrieval match
-        with st.status("Step 3: Retrieval match (ChromaDB)", expanded=True) as s3:
-            retrieved = rag.retrieve(vec, top_k, max_distance)
-            for i, chunk in enumerate(retrieved, start=1):
-                icon = "🟢" if chunk.relevant else "🔴"
-                st.markdown(
-                    f"{icon} **Match {i}** · cosine distance `{chunk.distance:.3f}` "
-                    f"({'used' if chunk.relevant else 'below relevance cutoff, discarded'})"
-                )
-                st.code(chunk.text, language=None)
-            relevant = [c for c in retrieved if c.relevant]
-            s3.update(
-                label=f"Step 3: Retrieval match ✅ ({len(relevant)} relevant)",
-                state="complete",
-            )
+def render_chat(t, status, settings):
+    if not status.ok:
+        st.error(health_message(status, t))
+        if status.code == "unreachable" and status.detail:
+            st.caption(status.detail)
+        return
+    problem = vector_store.index_problem()
+    if problem == "empty":
+        st.warning(t("err_empty_store"))
+        return
+    if problem == "mismatch":
+        st.warning(t("err_mismatch"))
+        return
 
-        # Step 4: prompt construction
-        with st.status("Step 4: Prompt construction", expanded=True) as s4:
-            messages = rag.build_messages(relevant, cleaned.cleaned)
-            st.code(rag.format_prompt_for_display(messages), language=None)
-            s4.update(label="Step 4: Prompt construction ✅", state="complete")
+    history = st.session_state.setdefault("history", [])
+    for item in history:
+        with st.chat_message(item["role"]):
+            st.markdown(item["content"])
+            trace = item.get("trace")
+            if trace:
+                with st.expander(t("pipeline_of_answer")):
+                    ui.render_trace(trace, t, settings.show_help)
 
-        # Step 5: generation
-        if not relevant:
-            # Strict grounding: nothing relevant was found, so skip the model entirely.
-            st.info("No relevant context found. The model was not called.")
-            answer = config.REFUSAL
-            st.markdown(answer)
-        else:
-            st.caption(f"Step 5: Generating with `{config.CHAT_MODEL}` (offline)")
-            answer = st.write_stream(rag.generate_stream(messages))
+    query = st.chat_input(t("chat_placeholder"), max_chars=config.MAX_QUERY_CHARS)
+    if query:
+        answer_query(query, t, settings)
 
-    st.session_state.history.append({"role": "assistant", "content": answer})
+
+def render_kb(t, status):
+    st.subheader(t("tab_kb"))
+    st.caption(t("kb_help"))
+    st.caption(t("kb_stats", count=vector_store.count(), model=config.EMBED_MODEL))
+    text = st.text_area(
+        "faqs",
+        value=ingest.read_data_file(),
+        height=420,
+        label_visibility="collapsed",
+        key="kb_text",
+    )
+    if not status.ok:
+        st.error(health_message(status, t))
+    if st.button(t("kb_save"), type="primary", disabled=not status.ok):
+        try:
+            with st.spinner("..."):
+                total = ingest.run(text)
+            st.success(t("kb_ok", count=total))
+        except Exception as exc:
+            st.error(t("kb_fail", error=str(exc)))
+
+
+def render_guide(t):
+    st.markdown(t("guide_intro"))
+    for index in range(1, 8):
+        st.markdown(f"#### {t(f's{index}')}")
+        st.write(t(f"e{index}"))
+
+
+def main():
+    t, view, settings, status = build_sidebar()
+    st.title(f"🔍 {t('app_title')}")
+    st.caption(t("app_caption"))
+    if view == "guide":
+        render_guide(t)
+    elif view == "kb":
+        render_kb(t, status)
+    else:
+        render_chat(t, status, settings)
+
+
+main()
