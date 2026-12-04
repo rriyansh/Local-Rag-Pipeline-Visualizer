@@ -1,4 +1,10 @@
+cat > ingest.py << 'EOF'
+from __future__ import annotations
+
 import os
+from dataclasses import dataclass, field
+
+import numpy as np
 
 import config
 import llm
@@ -8,6 +14,40 @@ import vector_store
 MAX_FILE_BYTES = 200_000
 MAX_CHUNKS = 200
 MAX_CHUNK_CHARS = 2000
+
+
+@dataclass
+class PreparedChunk:
+    index: int
+    title: str
+    raw: str
+    cleaned: str
+    removed: list
+    tokens: list
+
+
+@dataclass
+class SelfTestRow:
+    title: str
+    rank: int | None
+    distance: float | None
+
+
+@dataclass
+class IndexReport:
+    source_bytes: int = 0
+    blocks: int = 0
+    skipped: int = 0
+    chunks: list = field(default_factory=list)
+    dims: int = 0
+    embed_millis: float = 0.0
+    model_tokens: int | None = None
+    norms: list = field(default_factory=list)
+    sample_vector: list = field(default_factory=list)
+    map_rows: list = field(default_factory=list)
+    stored: int = 0
+    info: dict = field(default_factory=dict)
+    selftest: list = field(default_factory=list)
 
 
 def parse_chunks(text):
@@ -45,27 +85,98 @@ def save_data_file(text):
     os.replace(temporary, config.DATA_FILE)
 
 
-def run(text=None):
+def prepare(blocks):
+    prepared = []
+    for block in blocks:
+        cleaning = text_processing.clean(block, mask=False)
+        if not cleaning.cleaned:
+            continue
+        prepared.append(
+            PreparedChunk(
+                index=len(prepared),
+                title=title_of(block),
+                raw=block,
+                cleaned=cleaning.cleaned,
+                removed=cleaning.removed,
+                tokens=text_processing.tokenize(cleaning.cleaned),
+            )
+        )
+    return prepared
+
+
+def self_test(chunks):
+    questions = [
+        text_processing.clean(chunk.title, mask=False).cleaned or chunk.cleaned
+        for chunk in chunks
+    ]
+    batch = llm.embed_batch(questions)
+    ids, distances = vector_store.query_many(batch.vectors, 3)
+    rows = []
+    for index, chunk in enumerate(chunks):
+        expected = f"faq-{index}"
+        found = ids[index]
+        if expected in found:
+            position = found.index(expected)
+            rows.append(SelfTestRow(chunk.title, position + 1, float(distances[index][position])))
+        else:
+            rows.append(SelfTestRow(chunk.title, None, None))
+    return rows
+
+
+def run(text=None, on_stage=None):
+    report = IndexReport()
+
+    def emit(key):
+        if on_stage:
+            on_stage(key, report)
+
     source = read_data_file() if text is None else text
     blocks = parse_chunks(source)
-    prepared = [
-        (title_of(block), text_processing.clean(block, mask=False).cleaned)
-        for block in blocks
-    ]
-    prepared = [(title, cleaned) for title, cleaned in prepared if cleaned]
-    if not prepared:
+    report.source_bytes = len(source.encode("utf-8"))
+    report.blocks = len(blocks)
+    report.chunks = prepare(blocks)
+    report.skipped = len(blocks) - len(report.chunks)
+    if not report.chunks:
         raise ValueError("No usable text after cleaning.")
-    titles = [title for title, _ in prepared]
-    texts = [cleaned for _, cleaned in prepared]
-    embeddings = llm.embed_batch(texts)
-    vector_store.replace_collection(texts, embeddings, titles)
+    emit("i1")
+    emit("i2")
+    emit("i3")
+
+    batch = llm.embed_batch([chunk.cleaned for chunk in report.chunks])
+    matrix = np.asarray(batch.vectors, dtype=float)
+    report.dims = int(matrix.shape[1])
+    report.embed_millis = batch.millis
+    report.model_tokens = batch.prompt_tokens
+    report.norms = [float(value) for value in np.linalg.norm(matrix, axis=1)]
+    report.sample_vector = [float(value) for value in matrix[0][:64]]
+    report.map_rows = vector_store.project_vectors(matrix)
+    emit("i4")
+
+    vector_store.replace_collection(
+        [chunk.cleaned for chunk in report.chunks],
+        batch.vectors,
+        [chunk.title for chunk in report.chunks],
+    )
+    report.stored = vector_store.count()
+    report.info = vector_store.collection_info()
+    emit("i5")
+
+    report.selftest = self_test(report.chunks)
+    emit("i6")
+
     if text is not None:
         save_data_file(source)
-    return len(texts)
+    return report
 
 
 if __name__ == "__main__":
     status = llm.health_check()
     if not status.ok:
         raise SystemExit(f"{status.code}: {status.detail}")
-    print(f"Ingested {run()} FAQ chunks into '{config.CHROMA_DIR}'.")
+    result = run()
+    hits = sum(1 for row in result.selftest if row.rank == 1)
+    print(f"Chunks stored   : {result.stored}")
+    print(f"Vector size     : {result.dims}")
+    print(f"Embedding time  : {result.embed_millis / 1000:.2f}s")
+    print(f"Self-test top-1 : {hits}/{len(result.selftest)}")
+EOF
