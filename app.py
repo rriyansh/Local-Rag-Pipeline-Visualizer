@@ -1,3 +1,4 @@
+cat > app.py << 'EOF'
 import time
 from dataclasses import dataclass
 
@@ -13,7 +14,7 @@ import text_processing
 import ui_components as ui
 import vector_store
 
-st.set_page_config(page_title="Local RAG Pipeline Visualizer V2", page_icon="🔍", layout="wide")
+st.set_page_config(page_title="Local RAG Pipeline Visualizer V2.1", page_icon="🔍", layout="wide")
 
 
 @dataclass
@@ -100,27 +101,31 @@ def run_pipeline(trace, t, settings):
         return
 
     with st.status(t("s2"), expanded=True) as box:
-        trace.cleaning = text_processing.clean(trace.query)
+        with rag.timed(trace, "s2"):
+            trace.cleaning = text_processing.clean(trace.query)
         ui.render_cleaning(trace, t, settings.show_help)
         box.update(label=f"{t('s2')} ✅", state="complete")
     cleaned = trace.cleaning.cleaned
 
     with st.status(t("s3"), expanded=True) as box:
-        trace.tokens = text_processing.tokenize(cleaned)
+        with rag.timed(trace, "s3"):
+            trace.tokens = text_processing.tokenize(cleaned)
         ui.render_tokens(trace, t, settings.show_help)
         box.update(label=f"{t('s3')} ✅", state="complete")
 
     with st.status(t("s4"), expanded=True) as box:
-        trace.embedding = llm.embed(cleaned)
+        with rag.timed(trace, "s4"):
+            trace.embedding = llm.embed(cleaned)
         ui.render_embedding(trace, t, settings.show_help)
         box.update(label=f"{t('s4')} ✅", state="complete")
 
     with st.status(t("s5"), expanded=True) as box:
         vector = trace.embedding.vector
-        trace.chunks = vector_store.retrieve(vector, settings.top_k, settings.cutoff)
-        trace.map_rows, trace.similarity_rows = vector_store.build_views(
-            vector_store.load_points(), vector, trace.chunks
-        )
+        with rag.timed(trace, "s5"):
+            trace.chunks = vector_store.retrieve(vector, settings.top_k, settings.cutoff)
+            trace.map_rows, trace.similarity_rows = vector_store.build_views(
+                vector_store.load_points(), vector, trace.chunks
+            )
         ui.render_retrieval(trace, t, settings.show_help)
         relevant = [chunk for chunk in trace.chunks if chunk.relevant]
         box.update(label=f"{t('s5')} ✅ ({len(relevant)})", state="complete")
@@ -128,11 +133,13 @@ def run_pipeline(trace, t, settings):
     if not relevant:
         st.info(t("no_relevant"))
         st.markdown(t("refusal"))
+        ui.render_timings(trace, t)
         finish(trace, t("refusal"), "no_context")
         return
 
     with st.status(t("s6"), expanded=True) as box:
-        trace.messages = rag.build_messages(relevant, cleaned, settings.answer_lang)
+        with rag.timed(trace, "s6"):
+            trace.messages = rag.build_messages(relevant, cleaned, settings.answer_lang)
         ui.render_prompt(trace, t, settings.show_help)
         box.update(label=f"{t('s6')} ✅", state="complete")
 
@@ -140,11 +147,12 @@ def run_pipeline(trace, t, settings):
     placeholder = st.empty()
     placeholder.caption(t("generating"))
     buffer = ""
-    for piece in llm.stream_chat(trace.messages, trace.record):
-        buffer += piece
-        if config.NO_ANSWER_MARKER.startswith(buffer.strip()):
-            continue
-        placeholder.markdown(security.strip_links(buffer) + " ▌")
+    with rag.timed(trace, "s7"):
+        for piece in llm.stream_chat(trace.messages, trace.record):
+            buffer += piece
+            if config.NO_ANSWER_MARKER.startswith(buffer.strip()):
+                continue
+            placeholder.markdown(security.strip_links(buffer) + " ▌")
 
     final = buffer.strip()
     refused = (
@@ -158,6 +166,7 @@ def run_pipeline(trace, t, settings):
     with st.status(t("s7"), expanded=True) as box:
         ui.render_generation(trace, t, settings.show_help)
         box.update(label=f"{t('s7')} ✅", state="complete")
+    ui.render_timings(trace, t)
     finish(trace, answer, "refused" if refused else "answered")
 
 
@@ -167,6 +176,7 @@ def answer_query(query, t, settings):
     with st.chat_message("user"):
         st.markdown(history[-1]["content"])
 
+    started = time.perf_counter()
     now = time.time()
     stamps = st.session_state.setdefault("request_times", [])
     verdict = security.inspect(query)
@@ -175,6 +185,7 @@ def answer_query(query, t, settings):
         if verdict.allowed:
             stamps.append(now)
     trace = rag.Trace(query=query, verdict=verdict)
+    trace.timings["s1"] = (time.perf_counter() - started) * 1000
 
     with st.chat_message("assistant"):
         try:
@@ -213,30 +224,51 @@ def render_chat(t, status, settings):
         answer_query(query, t, settings)
 
 
-def render_kb(t, status):
+def render_kb(t, status, settings):
     st.subheader(t("tab_kb"))
+    st.info(t("rag_note"))
     st.caption(t("kb_help"))
     st.caption(t("kb_stats", count=vector_store.count(), model=config.EMBED_MODEL))
     text = st.text_area(
         "faqs",
         value=ingest.read_data_file(),
-        height=420,
+        height=340,
         label_visibility="collapsed",
         key="kb_text",
     )
     if not status.ok:
         st.error(health_message(status, t))
-    if st.button(t("kb_save"), type="primary", disabled=not status.ok):
+
+    if st.button(t("kb_build"), type="primary", disabled=not status.ok):
+        st.subheader(t("idx_title"))
+
+        def on_stage(key, report):
+            with st.status(t(key), expanded=True) as box:
+                ui.INDEX_RENDERERS[key](report, t, settings.show_help)
+                box.update(label=f"{t(key)} ✅", state="complete")
+
         try:
-            with st.spinner("..."):
-                total = ingest.run(text)
-            st.success(t("kb_ok", count=total))
+            with st.spinner(t("kb_working")):
+                report = ingest.run(text, on_stage=on_stage)
+            st.session_state.last_index = report
+            st.success(t("kb_ok", count=len(report.chunks)))
         except Exception as exc:
             st.error(t("kb_fail", error=str(exc)))
+    elif st.session_state.get("last_index") is not None:
+        st.subheader(t("idx_last"))
+        ui.render_index_report(st.session_state.last_index, t, settings.show_help)
 
 
 def render_guide(t):
     st.markdown(t("guide_intro"))
+    st.markdown(f"### {t('guide_index')}")
+    st.code(t("flow_index"), language=None, wrap_lines=True)
+    for index in range(1, 7):
+        st.markdown(f"#### {t(f'i{index}')}")
+        st.write(t(f"ie{index}"))
+    st.info(t("rag_note"))
+    st.markdown(f"### {t('guide_query')}")
+    st.code(t("flow_query"), language=None, wrap_lines=True)
     for index in range(1, 8):
         st.markdown(f"#### {t(f's{index}')}")
         st.write(t(f"e{index}"))
@@ -249,9 +281,11 @@ def main():
     if view == "guide":
         render_guide(t)
     elif view == "kb":
-        render_kb(t, status)
+        render_kb(t, status, settings)
     else:
+        st.caption(t("flow_query"))
         render_chat(t, status, settings)
 
 
 main()
+EOF
