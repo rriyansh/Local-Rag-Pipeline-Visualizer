@@ -1,3 +1,4 @@
+cat > ui_components.py << 'EOF'
 import numpy as np
 import pandas as pd
 import streamlit as st
@@ -145,6 +146,17 @@ def render_generation(tr, t, show_help):
         st.code("│".join(shown), language=None, wrap_lines=True)
 
 
+def render_timings(tr, t):
+    if len(tr.timings) < 2:
+        return
+    st.caption(t("timings"))
+    frame = pd.DataFrame(
+        {"ms": [round(value, 1) for value in tr.timings.values()]},
+        index=[t(key) for key in tr.timings],
+    )
+    st.bar_chart(frame, horizontal=True)
+
+
 STAGES = (
     ("s1", render_security),
     ("s2", render_cleaning),
@@ -160,3 +172,119 @@ def render_trace(tr, t, show_help):
     for key, renderer in STAGES:
         st.markdown(f"##### {t(key)}")
         renderer(tr, t, show_help)
+    render_timings(tr, t)
+
+
+def render_index_split(report, t, show_help):
+    _explain(t, "ie1", show_help)
+    columns = st.columns(4)
+    columns[0].metric(t("idx_bytes"), report.source_bytes)
+    columns[1].metric(t("idx_blocks"), report.blocks)
+    columns[2].metric(t("idx_chunks"), len(report.chunks))
+    columns[3].metric(t("idx_skipped"), report.skipped)
+    frame = pd.DataFrame(
+        {
+            "#": [chunk.index + 1 for chunk in report.chunks],
+            t("col_title"): [chunk.title for chunk in report.chunks],
+            t("col_chars"): [len(chunk.raw) for chunk in report.chunks],
+        }
+    )
+    st.dataframe(frame, hide_index=True)
+
+
+def render_index_clean(report, t, show_help):
+    _explain(t, "ie2", show_help)
+    sample = report.chunks[0]
+    st.markdown(f"**{t('raw')}** · {sample.title}")
+    st.code(sample.raw, language=None, wrap_lines=True)
+    st.markdown(f"**{t('cleaned')}**")
+    st.code(sample.cleaned, language=None, wrap_lines=True)
+    removed = sorted({char for chunk in report.chunks for char in chunk.removed})
+    if removed:
+        st.markdown(f"**{t('removed')}**")
+        st.code("   ".join(removed), language=None)
+    else:
+        st.caption(t("none_removed"))
+
+
+def render_index_tokens(report, t, show_help):
+    _explain(t, "ie3", show_help)
+    counts = [len(chunk.tokens) for chunk in report.chunks]
+    columns = st.columns(3)
+    columns[0].metric(t("idx_total_tokens"), sum(counts))
+    columns[1].metric(t("idx_avg_tokens"), f"{sum(counts) / len(counts):.1f}")
+    columns[2].metric(t("idx_max_tokens"), max(counts))
+    frame = pd.DataFrame(
+        {"tokens": counts},
+        index=[f"{chunk.index + 1:02d}" for chunk in report.chunks],
+    )
+    st.bar_chart(frame)
+    st.caption(t("idx_sample"))
+    st.code("  │  ".join(report.chunks[0].tokens[:80]), language=None, wrap_lines=True)
+
+
+def render_index_embed(report, t, show_help):
+    _explain(t, "ie4", show_help)
+    average = sum(report.norms) / len(report.norms) if report.norms else 0.0
+    columns = st.columns(4)
+    columns[0].metric(t("idx_dims"), report.dims)
+    columns[1].metric(t("tok_model"), _na(report.model_tokens))
+    columns[2].metric(t("idx_embed_time"), f"{report.embed_millis / 1000:.2f}")
+    columns[3].metric(t("idx_avg_norm"), f"{average:.3f}")
+    st.caption(t("vec_first"))
+    st.bar_chart(pd.DataFrame({"value": report.sample_vector}))
+    st.caption(t("idx_map"))
+    frame = pd.DataFrame([{"x": x, "y": y, "kind": t("k_faq")} for x, y in report.map_rows])
+    st.scatter_chart(frame, x="x", y="y", color="kind")
+
+
+def render_index_store(report, t, show_help):
+    _explain(t, "ie5", show_help)
+    info = report.info
+    columns = st.columns(4)
+    columns[0].metric(t("idx_stored"), report.stored)
+    columns[1].metric(t("idx_space"), info.get("space", "cosine"))
+    columns[2].metric(t("idx_model"), info.get("embed_model", ""))
+    columns[3].metric(t("idx_dims"), report.dims)
+    st.caption(t("idx_path"))
+    st.code(info.get("path", ""), language=None)
+
+
+def render_index_test(report, t, show_help):
+    _explain(t, "ie6", show_help)
+    rows = report.selftest
+    if not rows:
+        st.caption(t("skipped"))
+        return
+    hits = sum(1 for row in rows if row.rank == 1)
+    st.metric(t("idx_acc"), f"{hits}/{len(rows)}")
+    frame = pd.DataFrame(
+        {
+            t("col_title"): [row.title for row in rows],
+            t("col_rank"): [str(row.rank) if row.rank else "-" for row in rows],
+            t("col_distance"): [f"{row.distance:.3f}" if row.distance is not None else "-" for row in rows],
+            t("col_result"): [
+                f"✅ {t('idx_pass')}" if row.rank == 1 else f"❌ {t('idx_fail')}" for row in rows
+            ],
+        }
+    )
+    st.dataframe(frame, hide_index=True)
+
+
+INDEX_STAGES = (
+    ("i1", render_index_split),
+    ("i2", render_index_clean),
+    ("i3", render_index_tokens),
+    ("i4", render_index_embed),
+    ("i5", render_index_store),
+    ("i6", render_index_test),
+)
+
+INDEX_RENDERERS = dict(INDEX_STAGES)
+
+
+def render_index_report(report, t, show_help):
+    for key, renderer in INDEX_STAGES:
+        st.markdown(f"##### {t(key)}")
+        renderer(report, t, show_help)
+EOF
