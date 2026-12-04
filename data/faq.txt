@@ -1,3 +1,4 @@
+cat > data/faqs.txt << 'EOF'
 Q: How do I reset my password?
 A: Go to the login page, click "Forgot password", and enter your account email. You will receive a reset link that expires after 30 minutes.
 
@@ -27,3 +28,4 @@ A: Yes. Go to Settings, then Billing, then Change plan. Upgrades apply immediate
 
 Q: What happens to my data after I delete my account?
 A: Your data is permanently deleted within 30 days of account deletion. You can request an export before deleting by emailing support.
+EOF
