@@ -1,3 +1,4 @@
+cat > llm.py << 'EOF'
 from __future__ import annotations
 
 import time
@@ -21,6 +22,13 @@ class HealthStatus:
 @dataclass
 class EmbeddingResult:
     vector: list
+    prompt_tokens: int | None
+    millis: float
+
+
+@dataclass
+class BatchEmbedding:
+    vectors: list
     prompt_tokens: int | None
     millis: float
 
@@ -78,11 +86,23 @@ def embed(text):
 
 
 def embed_batch(texts, size=16):
+    started = time.perf_counter()
     vectors = []
+    total_tokens = 0
+    counted = False
     for start in range(0, len(texts), size):
         response = client().embed(model=config.EMBED_MODEL, input=texts[start : start + size])
         vectors.extend(list(vector) for vector in response.embeddings)
-    return vectors
+        count = getattr(response, "prompt_eval_count", None)
+        if count is not None:
+            total_tokens += count
+            counted = True
+    millis = (time.perf_counter() - started) * 1000
+    return BatchEmbedding(
+        vectors=vectors,
+        prompt_tokens=total_tokens if counted else None,
+        millis=millis,
+    )
 
 
 def stream_chat(messages, record):
@@ -102,3 +122,4 @@ def stream_chat(messages, record):
             record.output_tokens = chunk.eval_count
             record.total_seconds = (chunk.total_duration or 0) / 1e9 or None
             record.eval_seconds = (chunk.eval_duration or 0) / 1e9 or None
+EOF
