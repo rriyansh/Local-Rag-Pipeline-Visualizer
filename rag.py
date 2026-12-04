@@ -1,5 +1,8 @@
+cat > rag.py << 'EOF'
 from __future__ import annotations
 
+import time
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 
 import config
@@ -21,8 +24,18 @@ class Trace:
     similarity_rows: list = field(default_factory=list)
     messages: list = field(default_factory=list)
     record: llm.GenerationRecord | None = None
+    timings: dict = field(default_factory=dict)
     answer: str = ""
     outcome: str = "pending"
+
+
+@contextmanager
+def timed(trace, key):
+    started = time.perf_counter()
+    try:
+        yield
+    finally:
+        trace.timings[key] = (time.perf_counter() - started) * 1000
 
 
 def build_system_prompt(answer_language):
@@ -52,3 +65,4 @@ def build_messages(chunks, question, answer_language):
         {"role": "system", "content": build_system_prompt(answer_language)},
         {"role": "user", "content": user_content},
     ]
+EOF
