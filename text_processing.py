@@ -1,3 +1,4 @@
+cat > text_processing.py << 'EOF'
 import re
 import unicodedata
 from dataclasses import dataclass
@@ -97,3 +98,4 @@ def token_stats(tokens):
     for token in tokens:
         counts[token_kind(token)] += 1
     return counts
+EOF
