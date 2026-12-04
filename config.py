@@ -1,3 +1,4 @@
+cat > config.py << 'EOF'
 import os
 from pathlib import Path
 
@@ -30,3 +31,4 @@ MIN_SECONDS_BETWEEN_QUERIES = 2
 MAX_QUERIES_PER_MINUTE = 12
 MAX_NEW_TOKENS = 400
 NO_ANSWER_MARKER = "NO_ANSWER"
+EOF
