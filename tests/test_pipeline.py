@@ -1,4 +1,8 @@
+cat > tests/test_pipeline.py << 'EOF'
+import pytest
+
 import i18n
+import ingest
 import security
 import text_processing
 
@@ -57,3 +61,19 @@ def test_every_language_has_every_key():
     base = set(i18n.STRINGS["en"])
     for lang, table in i18n.STRINGS.items():
         assert set(table) == base, lang
+
+
+def test_parse_chunks_splits_blocks():
+    assert len(ingest.parse_chunks("Q: a\nA: b\n\nQ: c\nA: d\n")) == 2
+
+
+def test_parse_chunks_rejects_empty_text():
+    with pytest.raises(ValueError):
+        ingest.parse_chunks("   \n\n  ")
+
+
+def test_prepare_builds_titles_and_tokens():
+    chunks = ingest.prepare(["Q: Reset password?\nA: Click the link."])
+    assert chunks[0].title == "Reset password?"
+    assert chunks[0].tokens
+EOF
