@@ -1,4 +1,3 @@
-cat > ingest.py << 'EOF'
 from __future__ import annotations
 
 import os
@@ -179,4 +178,3 @@ if __name__ == "__main__":
     print(f"Vector size     : {result.dims}")
     print(f"Embedding time  : {result.embed_millis / 1000:.2f}s")
     print(f"Self-test top-1 : {hits}/{len(result.selftest)}")
-EOF

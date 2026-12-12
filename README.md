@@ -1,6 +1,6 @@
 # Local RAG Pipeline Visualizer
 
-An educational retrieval-augmented generation (RAG) pipeline visualizer. Its dependency-free TypeScript starter describes five steps, from local document ingestion to answering with sources. A separate Python/Streamlit prototype explores a local Ollama workflow, but the current checkout does **not** run that prototype as-is.
+An educational retrieval-augmented generation (RAG) pipeline visualizer. Its dependency-free TypeScript starter describes five steps, from local document ingestion to answering with sources. The Python/Streamlit app lets you index a small FAQ locally with Ollama and inspect how retrieved passages contribute to an answer.
 
 [Portfolio case study and preview](https://iamreyansh.online/projects/local-rag-pipeline-visualizer)
 
@@ -51,9 +51,32 @@ Run this inside an existing TypeScript project; this repository does not include
 
 ## Preview the stage model without launching Streamlit
 
-In an existing TypeScript project, import the module and run the example above. For a document count of `3`, the statuses should read `ready, ready, idle, idle, idle`; for `0`, all five should be idle. This checks the stage model only. There is no browser UI or bundled test runner for the TypeScript starter, and the wrapped Python test files are not runnable as checked in.
+In an existing TypeScript project, import the module and run the example above. For a document count of `3`, the statuses should read `ready, ready, idle, idle, idle`; for `0`, all five should be idle. This checks the stage model only. There is no browser UI or bundled test runner for the TypeScript starter. Its outputs are separate from the Python/Streamlit app.
 
-## Where is the local Ollama prototype?
+## Run the local Streamlit app
+
+Use Python 3.12 and [Ollama](https://ollama.com/). In a virtual environment, install the Python dependencies:
+
+```sh
+python -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
+cp .env.example .env
+```
+
+Keep the Ollama service running on the same machine. Pull the chat and embedding models, then launch the app:
+
+```sh
+ollama pull llama3.2:3b
+ollama pull bge-m3
+python -m streamlit run app.py
+```
+
+Open the local Streamlit URL, go to **Knowledge base**, and choose **Build index**. Then return to **Chat** and ask “How do I reset my password?” The checked-in FAQ is sample data, not policy or production data. Set `DATA_FILE` in `.env` if you intend to edit and save your own corpus; building the index from the editor can update that file. Local Chroma state is written to the ignored `chroma_db/` directory by default.
+
+If Ollama is unavailable, the app renders a setup message rather than attempting to answer with a hosted model. The default Streamlit and Ollama addresses are loopback. Use `python doctor.py` to check configured services and model availability.
+
+## Source map
 
 - [`app.py`](app.py) describes the Streamlit UI and pipeline trace.
 - [`ingest.py`](ingest.py) describes input processing and chunk preparation.
@@ -61,4 +84,4 @@ In an existing TypeScript project, import the module and run the example above. 
 - [`llm.py`](llm.py) and [`vector_store.py`](vector_store.py) contain draft model and storage integrations.
 - [`data/faq.txt`](data/faq.txt) contains example input; the [test source](tests/test_pipeline.py) describes expected behavior.
 
-**Current checkout status:** several tracked Python files, including the app and test module, contain shell here-document wrapper lines. Python cannot import those files as written. Treat the Streamlit/Ollama code as a draft until that source is repaired and the tests and local model calls are verified. The portfolio preview is a visualization, not a live service or benchmark.
+The Python pipeline suite runs without downloading Ollama models: `python -m pip install -r requirements-dev.txt && python -m pytest -q`. The portfolio preview is a visualization, not a live service or benchmark.

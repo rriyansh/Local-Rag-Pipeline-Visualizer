@@ -1,4 +1,3 @@
-cat > rag.py << 'EOF'
 from __future__ import annotations
 
 import time
@@ -65,4 +64,3 @@ def build_messages(chunks, question, answer_language):
         {"role": "system", "content": build_system_prompt(answer_language)},
         {"role": "user", "content": user_content},
     ]
-EOF

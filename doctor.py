@@ -1,4 +1,3 @@
-cat > doctor.py << 'EOF'
 import importlib
 import py_compile
 import sys
@@ -59,12 +58,12 @@ def check_files():
         except Exception as exc:
             last = str(exc).strip().splitlines()[-1][:140]
             results.append(report(False, name, f"broken, write this file again: {last}"))
-    faqs = BASE / "data" / "faqs.txt"
+    faqs = BASE / "data" / "faq.txt"
     try:
         good = faqs.exists() and faqs.read_text(encoding="utf-8").lstrip().startswith("Q:")
     except Exception:
         good = False
-    results.append(report(good, "data/faqs.txt", "" if good else "missing or damaged"))
+    results.append(report(good, "data/faq.txt", "" if good else "missing or damaged"))
     results.append(report((BASE / ".env").exists(), ".env", "" if (BASE / ".env").exists() else "missing"))
     return results
 
@@ -122,4 +121,3 @@ def main():
 
 if __name__ == "__main__":
     main()
-EOF

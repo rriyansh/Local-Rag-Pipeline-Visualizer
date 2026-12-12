@@ -1,4 +1,3 @@
-cat > config.py << 'EOF'
 import os
 from pathlib import Path
 
@@ -19,7 +18,7 @@ OLLAMA_TIMEOUT = float(os.getenv("OLLAMA_TIMEOUT", "120"))
 CHAT_MODEL = os.getenv("CHAT_MODEL", "llama3.2:3b")
 EMBED_MODEL = os.getenv("EMBED_MODEL", "bge-m3")
 
-DATA_FILE = Path(os.getenv("DATA_FILE", BASE_DIR / "data" / "faqs.txt"))
+DATA_FILE = Path(os.getenv("DATA_FILE", BASE_DIR / "data" / "faq.txt"))
 CHROMA_DIR = os.getenv("CHROMA_DIR", str(BASE_DIR / "chroma_db"))
 COLLECTION = os.getenv("COLLECTION", "support_faqs_v2")
 
@@ -31,4 +30,3 @@ MIN_SECONDS_BETWEEN_QUERIES = 2
 MAX_QUERIES_PER_MINUTE = 12
 MAX_NEW_TOKENS = 400
 NO_ANSWER_MARKER = "NO_ANSWER"
-EOF

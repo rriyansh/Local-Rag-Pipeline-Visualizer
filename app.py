@@ -1,4 +1,3 @@
-cat > app.py << 'EOF'
 import time
 from dataclasses import dataclass
 
@@ -288,4 +287,3 @@ def main():
 
 
 main()
-EOF
