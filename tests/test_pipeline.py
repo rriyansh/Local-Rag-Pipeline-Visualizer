@@ -75,3 +75,15 @@ def test_prepare_builds_titles_and_tokens():
     chunks = ingest.prepare(["Q: Reset password?\nA: Click the link."])
     assert chunks[0].title == "Reset password?"
     assert chunks[0].tokens
+
+
+@pytest.mark.parametrize("newline", ["\n", "\r\n", "\r"])
+def test_parse_chunks_handles_indented_blank_lines_and_line_endings(newline):
+    first = f"Q: a{newline}A: first answer"
+    second = f"Q: b{newline}A: second answer"
+    text = f"{first}{newline} \t{newline}{second}{newline}"
+
+    assert ingest.parse_chunks(text) == [
+        "Q: a\nA: first answer",
+        "Q: b\nA: second answer",
+    ]
