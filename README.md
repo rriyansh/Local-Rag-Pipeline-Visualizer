@@ -76,6 +76,8 @@ Open the local Streamlit URL, go to **Knowledge base**, and choose **Build index
 
 If Ollama is unavailable, the app renders a setup message rather than attempting to answer with a hosted model. The default Streamlit and Ollama addresses are loopback. Use `python doctor.py` to check configured services and model availability.
 
+Separate FAQ entries with a blank line. Blank lines containing spaces or tabs also work, regardless of the editor’s line endings. See the [changelog](CHANGELOG.md) for release notes.
+
 ## Source map
 
 - [`app.py`](app.py) describes the Streamlit UI and pipeline trace.

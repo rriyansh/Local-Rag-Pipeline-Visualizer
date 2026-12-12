@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import os
+import re
 from dataclasses import dataclass, field
 
 import numpy as np
@@ -52,7 +53,8 @@ class IndexReport:
 def parse_chunks(text):
     if len(text.encode("utf-8")) > MAX_FILE_BYTES:
         raise ValueError(f"File is larger than {MAX_FILE_BYTES} bytes.")
-    blocks = [block.strip() for block in text.replace("\r\n", "\n").split("\n\n")]
+    normalized = text.replace("\r\n", "\n").replace("\r", "\n")
+    blocks = [block.strip() for block in re.split(r"\n(?:[^\S\n]*\n)+", normalized)]
     blocks = [block for block in blocks if block]
     if not blocks:
         raise ValueError("No FAQ blocks found.")
