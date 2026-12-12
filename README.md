@@ -1,18 +1,36 @@
 # Local RAG Pipeline Visualizer
 
-A local-first starter for visualizing the major stages in a Retrieval-Augmented Generation (RAG) workflow: document ingestion, chunking, embeddings, retrieval, and answer generation.
+An educational retrieval-augmented generation (RAG) pipeline visualizer. Its dependency-free TypeScript starter describes five steps, from local document ingestion to answering with sources. A separate Python/Streamlit prototype explores a local Ollama workflow, but the current checkout does **not** run that prototype as-is.
 
-## Goal
+[Portfolio case study and preview](https://iamreyansh.online/projects/local-rag-pipeline-visualizer)
 
-Make it easier to inspect what a local RAG pipeline is doing before connecting it to a vector store or LLM provider.
+## What does the TypeScript starter do?
 
-## Starter module
+[`createPipelineModel(documentCount)`](src/pipeline.ts) returns an ordered array of nodes with a stable ID, label, readiness status and short explanation. Use that array as input for a React list, an SVG diagram or another interface.
 
-The included TypeScript module converts a list of documents into a simple visual pipeline model. It is dependency-free, so it can be connected to a React, SVG, or canvas interface later.
+| Stage | What the visualizer represents |
+| --- | --- |
+| Ingest | Input documents available locally |
+| Chunk | Smaller passages that can be searched independently |
+| Embed | Vector representations for similarity search |
+| Retrieve | Relevant passages selected for a question |
+| Answer | A response constructed from those selected passages |
 
-## Next steps
+```ts
+import { createPipelineModel } from "./src/pipeline";
 
-- Add a drag-and-drop document importer.
-- Connect a local embedding model and vector store.
-- Visualize retrieved chunks and citations.
-- Add a local chat panel with grounded answers.
+const stages = createPipelineModel(3);
+console.table(stages.map(({ label, status, detail }) => ({ label, status, detail })));
+```
+
+Run this inside an existing TypeScript project; this repository does not include an npm package, a wired React app, or a development server for the module. The TypeScript starter models the stages only. It does not itself make model calls, parse documents, run embedding search, or generate citations.
+
+## Where is the local Ollama prototype?
+
+- [`app.py`](app.py) describes the Streamlit UI and pipeline trace.
+- [`ingest.py`](ingest.py) describes input processing and chunk preparation.
+- [`rag.py`](rag.py) describes answer context and prompt assembly.
+- [`llm.py`](llm.py) and [`vector_store.py`](vector_store.py) contain draft model and storage integrations.
+- [`data/faq.txt`](data/faq.txt) contains example input; the [test source](tests/test_pipeline.py) describes expected behavior.
+
+**Current checkout status:** several tracked Python files, including the app and test module, contain shell here-document wrapper lines. Python cannot import those files as written. Treat the Streamlit/Ollama code as a draft until that source is repaired and the tests and local model calls are verified. The portfolio preview is a visualization, not a live service or benchmark.
