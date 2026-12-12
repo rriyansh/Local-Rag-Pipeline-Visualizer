@@ -1,4 +1,3 @@
-cat > security.py << 'EOF'
 import re
 import unicodedata
 from dataclasses import dataclass
@@ -93,4 +92,3 @@ def leaks_prompt(answer, system_prompt):
         len(line.strip()) >= 30 and line.strip().lower() in lowered
         for line in system_prompt.splitlines()
     )
-EOF

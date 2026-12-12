@@ -1,4 +1,3 @@
-cat > llm.py << 'EOF'
 from __future__ import annotations
 
 import time
@@ -122,4 +121,3 @@ def stream_chat(messages, record):
             record.output_tokens = chunk.eval_count
             record.total_seconds = (chunk.total_duration or 0) / 1e9 or None
             record.eval_seconds = (chunk.eval_duration or 0) / 1e9 or None
-EOF

@@ -1,4 +1,3 @@
-cat > tests/test_pipeline.py << 'EOF'
 import pytest
 
 import i18n
@@ -76,4 +75,3 @@ def test_prepare_builds_titles_and_tokens():
     chunks = ingest.prepare(["Q: Reset password?\nA: Click the link."])
     assert chunks[0].title == "Reset password?"
     assert chunks[0].tokens
-EOF

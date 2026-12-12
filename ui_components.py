@@ -1,4 +1,3 @@
-cat > ui_components.py << 'EOF'
 import numpy as np
 import pandas as pd
 import streamlit as st
@@ -287,4 +286,3 @@ def render_index_report(report, t, show_help):
     for key, renderer in INDEX_STAGES:
         st.markdown(f"##### {t(key)}")
         renderer(report, t, show_help)
-EOF

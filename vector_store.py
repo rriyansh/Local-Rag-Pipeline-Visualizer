@@ -1,4 +1,3 @@
-cat > vector_store.py << 'EOF'
 from dataclasses import dataclass
 from functools import lru_cache
 
@@ -164,4 +163,3 @@ def build_views(points, query_vector, chunks):
     ]
     map_rows.append((float(coords[-1][0]), float(coords[-1][1]), "query"))
     return map_rows, similarity_rows
-EOF

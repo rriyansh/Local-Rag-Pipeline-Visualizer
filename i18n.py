@@ -1,4 +1,3 @@
-cat > i18n.py << 'EOF'
 LANGUAGES = {
     "en": "English",
     "hinglish": "Hinglish",
@@ -562,4 +561,3 @@ def translator(lang):
         return text.format(**values) if values else text
 
     return t
-EOF
