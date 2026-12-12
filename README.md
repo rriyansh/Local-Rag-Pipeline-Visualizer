@@ -4,6 +4,14 @@ An educational retrieval-augmented generation (RAG) pipeline visualizer. Its dep
 
 [Portfolio case study and preview](https://iamreyansh.online/projects/local-rag-pipeline-visualizer)
 
+## Pick the right entry point
+
+| I want to… | Start here | Needs a model? |
+| --- | --- | --- |
+| Walk through a complete FAQ lookup in a browser | [Streamlit setup](#run-the-local-streamlit-app) | Yes, local Ollama chat and embedding models |
+| Reuse the five stages in my own UI | [TypeScript starter](#what-does-the-typescript-starter-do) | No, this is only a stage model |
+| Check a contribution before opening a PR | [Verification](#verification) | No model download |
+
 ## Architecture preview
 
 ![Five stage descriptors. A nonempty input marks ingest and chunk ready. Embed, retrieve, and answer remain idle in this starter.](docs/architecture.svg)
@@ -55,13 +63,13 @@ In an existing TypeScript project, import the module and run the example above. 
 
 ## Run the local Streamlit app
 
-Use Python 3.12 and [Ollama](https://ollama.com/). In a virtual environment, install the Python dependencies:
+Use Python 3.12 and [Ollama](https://ollama.com/). From the repository root, install the Python dependencies in a virtual environment:
 
 ```sh
 python -m venv .venv
 source .venv/bin/activate
 python -m pip install -r requirements.txt
-cp .env.example .env
+[ -f .env ] || cp .env.example .env
 ```
 
 Keep the Ollama service running on the same machine. Pull the chat and embedding models, then launch the app:
@@ -86,4 +94,12 @@ Separate FAQ entries with a blank line. Blank lines containing spaces or tabs al
 - [`llm.py`](llm.py) and [`vector_store.py`](vector_store.py) contain draft model and storage integrations.
 - [`data/faq.txt`](data/faq.txt) contains example input; the [test source](tests/test_pipeline.py) describes expected behavior.
 
-The Python pipeline suite runs without downloading Ollama models: `python -m pip install -r requirements-dev.txt && python -m pytest -q`. The portfolio preview is a visualization, not a live service or benchmark.
+## Verification
+
+```sh
+python -m pip install -r requirements-dev.txt
+python -m compileall -q *.py tests
+python -m pytest -q
+```
+
+[GitHub Actions](.github/workflows/ci.yml) runs those Python checks and a separate Node 24 smoke check for the dependency-free TypeScript stage model. The jobs do not download Ollama models. To exercise actual inference, follow the Streamlit walkthrough with the sample FAQ; the portfolio preview is not a live service or benchmark.
