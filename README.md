@@ -84,4 +84,4 @@ If Ollama is unavailable, the app renders a setup message rather than attempting
 - [`llm.py`](llm.py) and [`vector_store.py`](vector_store.py) contain draft model and storage integrations.
 - [`data/faq.txt`](data/faq.txt) contains example input; the [test source](tests/test_pipeline.py) describes expected behavior.
 
-The Python pipeline suite runs without downloading Ollama models: `python -m pip install pytest && python -m pytest -q`. The portfolio preview is a visualization, not a live service or benchmark.
+The Python pipeline suite runs without downloading Ollama models: `python -m pip install -r requirements-dev.txt && python -m pytest -q`. The portfolio preview is a visualization, not a live service or benchmark.
