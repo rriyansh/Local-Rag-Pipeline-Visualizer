@@ -4,6 +4,30 @@ An educational retrieval-augmented generation (RAG) pipeline visualizer. Its dep
 
 [Portfolio case study and preview](https://iamreyansh.online/projects/local-rag-pipeline-visualizer)
 
+## Architecture preview
+
+![Five stage descriptors. A nonempty input marks ingest and chunk ready. Embed, retrieve, and answer remain idle in this starter.](docs/architecture.svg)
+
+<details>
+<summary>Expand the detailed workflow diagram</summary>
+
+```mermaid
+flowchart LR
+    N["Document count"] --> M["createPipelineModel"]
+    M --> I["Ingest: ready for nonzero count"]
+    M --> C["Chunk: ready for nonzero count"]
+    M --> E["Embed: idle"]
+    M --> R["Retrieve: idle"]
+    M --> A["Answer: idle"]
+    I --> U["Caller renders descriptors"]
+    C --> U
+    E --> U
+    R --> U
+    A --> U
+```
+
+</details>
+
 ## What does the TypeScript starter do?
 
 [`createPipelineModel(documentCount)`](src/pipeline.ts) returns an ordered array of nodes with a stable ID, label, readiness status and short explanation. Use that array as input for a React list, an SVG diagram or another interface.
@@ -24,6 +48,10 @@ console.table(stages.map(({ label, status, detail }) => ({ label, status, detail
 ```
 
 Run this inside an existing TypeScript project; this repository does not include an npm package, a wired React app, or a development server for the module. The TypeScript starter models the stages only. It does not itself make model calls, parse documents, run embedding search, or generate citations.
+
+## Preview the stage model without launching Streamlit
+
+In an existing TypeScript project, import the module and run the example above. For a document count of `3`, the statuses should read `ready, ready, idle, idle, idle`; for `0`, all five should be idle. This checks the stage model only. There is no browser UI or bundled test runner for the TypeScript starter, and the wrapped Python test files are not runnable as checked in.
 
 ## Where is the local Ollama prototype?
 
