@@ -61,6 +61,22 @@ Run this inside an existing TypeScript project; this repository does not include
 
 In an existing TypeScript project, import the module and run the example above. For a document count of `3`, the statuses should read `ready, ready, idle, idle, idle`; for `0`, all five should be idle. This checks the stage model only. There is no browser UI or bundled test runner for the TypeScript starter. Its outputs are separate from the Python/Streamlit app.
 
+## Quickstart & Run Commands
+
+```bash
+git clone https://github.com/rriyansh/Local-Rag-Pipeline-Visualizer.git && cd Local-Rag-Pipeline-Visualizer
+python3.12 -m venv .venv
+. .venv/bin/activate
+python -m pip install -r requirements.txt
+[ -f .env ] || cp .env.example .env
+# Start your local Ollama service first for working chat and indexing.
+ollama pull llama3.2:3b
+ollama pull bge-m3
+python -m streamlit run app.py --server.address 127.0.0.1
+```
+
+Open http://127.0.0.1:8501/. The Streamlit page can start without Ollama if you omit the two pull commands, but indexing and chat need both models. The TypeScript starter is a stage model, not a separate service.
+
 ## Run the local Streamlit app
 
 Use Python 3.12 and [Ollama](https://ollama.com/). From the repository root, install the Python dependencies in a virtual environment:
