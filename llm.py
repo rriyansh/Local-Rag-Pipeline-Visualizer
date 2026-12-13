@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import math
 import time
 from dataclasses import dataclass, field
 
@@ -73,12 +74,38 @@ def health_check():
     return HealthStatus(True)
 
 
+def _validated_embeddings(response, expected, dimension=None):
+    raw = getattr(response, "embeddings", None)
+    if not isinstance(raw, (list, tuple)) or len(raw) != expected:
+        raise ValueError("Ollama returned an unexpected number of embeddings.")
+    vectors = []
+    for row in raw:
+        if not isinstance(row, (list, tuple)) or not row:
+            raise ValueError("Ollama returned an empty or invalid embedding.")
+        if dimension is None:
+            dimension = len(row)
+        if len(row) != dimension:
+            raise ValueError("Ollama returned inconsistent embedding dimensions.")
+        try:
+            valid = all(
+                type(value) in (int, float) and math.isfinite(value)
+                for value in row
+            )
+        except OverflowError:
+            valid = False
+        if not valid or not any(row):
+            raise ValueError("Ollama returned a non-finite, non-numeric, or zero embedding.")
+        vectors.append(list(row))
+    return vectors, dimension
+
+
 def embed(text):
     started = time.perf_counter()
     response = client().embed(model=config.EMBED_MODEL, input=text)
     millis = (time.perf_counter() - started) * 1000
+    vectors, _ = _validated_embeddings(response, 1)
     return EmbeddingResult(
-        vector=list(response.embeddings[0]),
+        vector=vectors[0],
         prompt_tokens=getattr(response, "prompt_eval_count", None),
         millis=millis,
     )
@@ -89,9 +116,12 @@ def embed_batch(texts, size=16):
     vectors = []
     total_tokens = 0
     counted = False
+    dimension = None
     for start in range(0, len(texts), size):
-        response = client().embed(model=config.EMBED_MODEL, input=texts[start : start + size])
-        vectors.extend(list(vector) for vector in response.embeddings)
+        inputs = texts[start : start + size]
+        response = client().embed(model=config.EMBED_MODEL, input=inputs)
+        batch, dimension = _validated_embeddings(response, len(inputs), dimension)
+        vectors.extend(batch)
         count = getattr(response, "prompt_eval_count", None)
         if count is not None:
             total_tokens += count

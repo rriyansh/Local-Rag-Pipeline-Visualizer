@@ -119,3 +119,11 @@ python -m pytest -q
 ```
 
 [GitHub Actions](.github/workflows/ci.yml) runs those Python checks and a separate Node 24 smoke check for the dependency-free TypeScript stage model. The jobs do not download Ollama models. To exercise actual inference, follow the Streamlit walkthrough with the sample FAQ; the portfolio preview is not a live service or benchmark.
+
+### Embedding diagnostics
+
+Ollama must return one finite, nonzero vector per input, with a consistent
+size across batches. If a model or configured endpoint returns malformed
+vectors, the pipeline reports which contract failed without printing the
+vectors or replacing the existing index with a malformed build. Check your
+configured embedding model and endpoint before retrying.
