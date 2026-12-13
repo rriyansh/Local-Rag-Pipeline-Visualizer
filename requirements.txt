@@ -1,5 +1,5 @@
 streamlit>=1.68.0
-chromadb>=0.5
+chromadb>=1.5.9
 ollama>=0.6.5
 numpy
 pandas
