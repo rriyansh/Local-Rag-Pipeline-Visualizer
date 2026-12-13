@@ -223,17 +223,26 @@ def render_chat(t, status, settings):
         answer_query(query, t, settings)
 
 
+def save_kb_draft():
+    st.session_state.kb_draft = st.session_state.kb_text
+
+
 def render_kb(t, status, settings):
     st.subheader(t("tab_kb"))
     st.info(t("rag_note"))
     st.caption(t("kb_help"))
     st.caption(t("kb_stats", count=vector_store.count(), model=config.EMBED_MODEL))
+    # Streamlit clears widget-bound state when the user switches views.
+    if "kb_draft" not in st.session_state:
+        st.session_state.kb_draft = ingest.read_data_file()
+    if "kb_text" not in st.session_state:
+        st.session_state.kb_text = st.session_state.kb_draft
     text = st.text_area(
         "faqs",
-        value=ingest.read_data_file(),
         height=340,
         label_visibility="collapsed",
         key="kb_text",
+        on_change=save_kb_draft,
     )
     if not status.ok:
         st.error(health_message(status, t))
