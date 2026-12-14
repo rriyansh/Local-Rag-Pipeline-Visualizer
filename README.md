@@ -102,6 +102,12 @@ If Ollama is unavailable, the app renders a setup message rather than attempting
 
 Separate FAQ entries with a blank line. Blank lines containing spaces or tabs also work, regardless of the editor’s line endings. See the [changelog](CHANGELOG.md) for release notes.
 
+## Read a failed retrieval trace
+
+If a question ends without an answer, start with the last completed stage in the Streamlit trace. An embedding failure points to the local Ollama endpoint or embedding model; try `python doctor.py` before adjusting retrieval. If embedding finishes but no passages clear the relevance cutoff, check that the FAQ was indexed and actually contains an answer. The app returns a no-context response rather than calling the chat model with an empty set of relevant passages.
+
+For a useful comparison, ask the same FAQ question twice, changing only the relevance cutoff. Compare which passages qualify before comparing the answers. Keep this experiment on the included sample data, not on a production corpus.
+
 ## Source map
 
 - [`app.py`](app.py) describes the Streamlit UI and pipeline trace.
