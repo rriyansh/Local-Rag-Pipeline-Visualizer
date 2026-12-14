@@ -52,3 +52,35 @@ def test_valid_batch_keeps_order_and_token_counts(monkeypatch):
     result = llm.embed_batch(["one", "two"], size=1)
     assert result.vectors == [[1.0, 0.0], [0.0, 1.0]]
     assert result.prompt_tokens == 5
+
+
+@pytest.mark.parametrize(
+    "second_result,error,match",
+    [
+        (RuntimeError("mock Ollama timeout"), RuntimeError, "timeout"),
+        (SimpleNamespace(embeddings=[[1.0]]), ValueError, "different embedding dimension"),
+    ],
+)
+def test_self_test_embedding_failure_keeps_the_existing_index(monkeypatch, second_result, error, match):
+    provider = Mock()
+    provider.embed.side_effect = [
+        SimpleNamespace(embeddings=[[1.0, 0.0]]),
+        second_result,
+    ]
+    replace = Mock()
+    query = Mock(return_value=([["faq-0"]], [[0.0]]))
+    save = Mock()
+    monkeypatch.setattr(llm, "client", lambda: provider)
+    monkeypatch.setattr(vector_store, "replace_collection", replace)
+    monkeypatch.setattr(vector_store, "query_many", query)
+    monkeypatch.setattr(vector_store, "count", lambda: 1)
+    monkeypatch.setattr(vector_store, "collection_info", lambda: {})
+    monkeypatch.setattr(ingest, "save_data_file", save)
+
+    with pytest.raises(error, match=match):
+        ingest.run("Q: A?\nA: One.")
+
+    assert provider.embed.call_count == 2
+    replace.assert_not_called()
+    query.assert_not_called()
+    save.assert_not_called()

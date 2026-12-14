@@ -105,13 +105,16 @@ def prepare(blocks):
     return prepared
 
 
-def self_test(chunks):
+def _embed_self_test_questions(chunks):
     questions = [
         text_processing.clean(chunk.title, mask=False).cleaned or chunk.cleaned
         for chunk in chunks
     ]
-    batch = llm.embed_batch(questions)
-    ids, distances = vector_store.query_many(batch.vectors, 3)
+    return llm.embed_batch(questions).vectors
+
+
+def self_test(chunks, query_vectors):
+    ids, distances = vector_store.query_many(query_vectors, 3)
     rows = []
     for index, chunk in enumerate(chunks):
         expected = f"faq-{index}"
@@ -153,6 +156,10 @@ def run(text=None, on_stage=None):
     report.map_rows = vector_store.project_vectors(matrix)
     emit("i4")
 
+    query_vectors = _embed_self_test_questions(report.chunks)
+    if any(len(vector) != report.dims for vector in query_vectors):
+        raise ValueError("Ollama returned a different embedding dimension for the index self-test.")
+
     vector_store.replace_collection(
         [chunk.cleaned for chunk in report.chunks],
         batch.vectors,
@@ -162,7 +169,7 @@ def run(text=None, on_stage=None):
     report.info = vector_store.collection_info()
     emit("i5")
 
-    report.selftest = self_test(report.chunks)
+    report.selftest = self_test(report.chunks, query_vectors)
     emit("i6")
 
     if text is not None:
