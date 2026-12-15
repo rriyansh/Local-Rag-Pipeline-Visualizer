@@ -102,6 +102,14 @@ If Ollama is unavailable, the app renders a setup message rather than attempting
 
 Separate FAQ entries with a blank line. Blank lines containing spaces or tabs also work, regardless of the editor’s line endings. See the [changelog](CHANGELOG.md) for release notes.
 
+## Inspect a previous answer
+
+After another question or a settings change, open **Pipeline for this answer**
+below the answer to see recorded stages and timings. Use **Stage to inspect** to
+open one stage, such as Retrieval, without expanding every chart and prompt
+from conversation history. Stages that were not reached do not appear in the
+selector. A closed inspector does not render any stage details.
+
 ## Read a failed retrieval trace
 
 If Ollama disconnects or the FAQ index needs rebuilding, Chat pauses new questions but keeps this session’s answers and pipeline traces available to review. Chat history is not saved after you close the session.

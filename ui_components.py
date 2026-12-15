@@ -167,11 +167,34 @@ STAGES = (
 )
 
 
-def render_trace(tr, t, show_help):
-    for key, renderer in STAGES:
-        st.markdown(f"##### {t(key)}")
-        renderer(tr, t, show_help)
-    render_timings(tr, t)
+def render_trace_browser(tr, t, show_help, key):
+    recorded = tuple((stage, renderer) for stage, renderer in STAGES if stage in tr.timings)
+    selected = st.radio(
+        t("trace_stage"), ["overview", *(stage for stage, _ in recorded)],
+        format_func=lambda stage: t("trace_overview") if stage == "overview" else t(stage),
+        key=f"{key}-stage",
+    )
+    if selected == "overview":
+        st.metric(t("trace_recorded"), f"{len(recorded)} / {len(STAGES)}")
+        if recorded:
+            st.code(
+                "\n".join(f"{t(stage)}: {tr.timings[stage]:.1f} ms" for stage, _ in recorded),
+                language=None, wrap_lines=True,
+            )
+        return
+    for stage, renderer in recorded:
+        if stage == selected:
+            renderer(tr, t, show_help)
+            break
+
+
+def render_saved_trace(tr, t, show_help, key):
+    # Streamlit's default expander evaluates and sends children while closed.
+    # Tracking open state lets us render only the requested answer and stage.
+    panel = st.expander(t("pipeline_of_answer"), key=key, on_change="rerun")
+    if panel.open:
+        with panel:
+            render_trace_browser(tr, t, show_help, key)
 
 
 def render_index_split(report, t, show_help):

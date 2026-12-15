@@ -82,7 +82,9 @@ def finish(trace, answer, outcome):
     trace.answer = answer
     trace.outcome = outcome
     history = st.session_state.history
-    history.append({"role": "assistant", "content": answer, "trace": trace})
+    trace_id = st.session_state.get("next_trace_id", 0)
+    st.session_state.next_trace_id = trace_id + 1
+    history.append({"role": "assistant", "content": answer, "trace": trace, "trace_id": trace_id})
     del history[:-20]
 
 
@@ -221,8 +223,8 @@ def render_chat(t, status, settings):
             st.markdown(item["content"])
             trace = item.get("trace")
             if trace:
-                with st.expander(t("pipeline_of_answer")):
-                    ui.render_trace(trace, t, settings.show_help)
+                trace_id = item.get("trace_id", f"legacy-{id(trace)}")
+                ui.render_saved_trace(trace, t, settings.show_help, f"answer-trace-{trace_id}")
 
     if not ready:
         return
