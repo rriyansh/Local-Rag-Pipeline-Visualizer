@@ -102,6 +102,14 @@ If Ollama is unavailable, the app renders a setup message rather than attempting
 
 Separate FAQ entries with a blank line. Blank lines containing spaces or tabs also work, regardless of the editor’s line endings. See the [changelog](CHANGELOG.md) for release notes.
 
+## Inspect a previous answer
+
+After another question or a settings change, open **Pipeline for this answer**
+below the answer to see recorded stages and timings. Use **Stage to inspect** to
+open one stage, such as Retrieval, without expanding every chart and prompt
+from conversation history. Stages that were not reached do not appear in the
+selector. A closed inspector does not render any stage details.
+
 ## Read a failed retrieval trace
 
 If a question ends without an answer, start with the last completed stage in the Streamlit trace. An embedding failure points to the local Ollama endpoint or embedding model; try `python doctor.py` before adjusting retrieval. If embedding finishes but no passages clear the relevance cutoff, check that the FAQ was indexed and actually contains an answer. The app returns a no-context response rather than calling the chat model with an empty set of relevant passages.
