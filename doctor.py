@@ -58,13 +58,20 @@ def check_files():
         except Exception as exc:
             last = str(exc).strip().splitlines()[-1][:140]
             results.append(report(False, name, f"broken, write this file again: {last}"))
-    faqs = BASE / "data" / "faq.txt"
+    if not all(results):
+        return results
     try:
-        good = faqs.exists() and faqs.read_text(encoding="utf-8").lstrip().startswith("Q:")
-    except Exception:
-        good = False
-    results.append(report(good, "data/faq.txt", "" if good else "missing or damaged"))
-    results.append(report((BASE / ".env").exists(), ".env", "" if (BASE / ".env").exists() else "missing"))
+        import config
+        from ingest import parse_chunks
+
+        corpus = config.DATA_FILE
+        chunks = parse_chunks(corpus.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        results.append(report(False, "Configured FAQ corpus", str(exc)[:160]))
+    else:
+        results.append(report(True, "Configured FAQ corpus", f"{len(chunks)} blocks in {corpus}"))
+    if not (BASE / ".env").exists():
+        results.append(report(False, ".env", "optional; using environment and defaults", warn=True))
     return results
 
 
@@ -105,7 +112,9 @@ def check_runtime():
 
 def main():
     print(f"Project folder: {BASE}\n")
-    results = check_python() + check_modules() + check_files()
+    results = check_python() + check_modules()
+    if all(results):
+        results += check_files()
     if all(results):
         print()
         results += check_runtime()
