@@ -195,21 +195,27 @@ def answer_query(query, t, settings):
             finish(trace, message, "error")
 
 
-def render_chat(t, status, settings):
+def show_chat_readiness(t, status):
     if not status.ok:
         st.error(health_message(status, t))
         if status.code == "unreachable" and status.detail:
             st.caption(status.detail)
-        return
+        return False
     problem = vector_store.index_problem()
     if problem == "empty":
         st.warning(t("err_empty_store"))
-        return
+        return False
     if problem == "mismatch":
         st.warning(t("err_mismatch"))
-        return
+        return False
+    return True
 
+
+def render_chat(t, status, settings):
+    ready = show_chat_readiness(t, status)
     history = st.session_state.setdefault("history", [])
+    if not ready and history:
+        st.caption(t("chat_history_read_only"))
     for item in history:
         with st.chat_message(item["role"]):
             st.markdown(item["content"])
@@ -218,6 +224,8 @@ def render_chat(t, status, settings):
                 with st.expander(t("pipeline_of_answer")):
                     ui.render_trace(trace, t, settings.show_help)
 
+    if not ready:
+        return
     query = st.chat_input(t("chat_placeholder"), max_chars=config.MAX_QUERY_CHARS)
     if query:
         answer_query(query, t, settings)
