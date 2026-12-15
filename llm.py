@@ -151,3 +151,5 @@ def stream_chat(messages, record):
             record.output_tokens = chunk.eval_count
             record.total_seconds = (chunk.total_duration or 0) / 1e9 or None
             record.eval_seconds = (chunk.eval_duration or 0) / 1e9 or None
+            return
+    raise RuntimeError("Ollama ended the chat stream before the final done chunk.")
