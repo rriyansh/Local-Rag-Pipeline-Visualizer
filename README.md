@@ -104,6 +104,8 @@ Separate FAQ entries with a blank line. Blank lines containing spaces or tabs al
 
 ## Read a failed retrieval trace
 
+If Ollama disconnects or the FAQ index needs rebuilding, Chat pauses new questions but keeps this session’s answers and pipeline traces available to review. Chat history is not saved after you close the session.
+
 If a question ends without an answer, start with the last completed stage in the Streamlit trace. An embedding failure points to the local Ollama endpoint or embedding model; try `python doctor.py` before adjusting retrieval. If embedding finishes but no passages clear the relevance cutoff, check that the FAQ was indexed and actually contains an answer. The app returns a no-context response rather than calling the chat model with an empty set of relevant passages.
 
 For a useful comparison, ask the same FAQ question twice, changing only the relevance cutoff. Compare which passages qualify before comparing the answers. Keep this experiment on the included sample data, not on a production corpus.
