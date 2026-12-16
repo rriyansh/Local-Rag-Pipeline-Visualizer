@@ -8,6 +8,10 @@ export interface PipelineNode {
 }
 
 export function createPipelineModel(documentCount: number): PipelineNode[] {
+  if (!Number.isSafeInteger(documentCount) || documentCount < 0) {
+    throw new RangeError("documentCount must be a non-negative safe integer");
+  }
+
   return [
     { id: "ingest", label: "Ingest", status: documentCount ? "ready" : "idle", detail: `${documentCount} document(s) available locally` },
     { id: "chunk", label: "Chunk", status: documentCount ? "ready" : "idle", detail: "Split documents into retrieval-friendly passages" },

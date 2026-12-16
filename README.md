@@ -59,7 +59,7 @@ Run this inside an existing TypeScript project; this repository does not include
 
 ## Preview the stage model without launching Streamlit
 
-In an existing TypeScript project, import the module and run the example above. For a document count of `3`, the statuses should read `ready, ready, idle, idle, idle`; for `0`, all five should be idle. This checks the stage model only. There is no browser UI or bundled test runner for the TypeScript starter. Its outputs are separate from the Python/Streamlit app.
+In an existing TypeScript project, import the module and run the example above. For a document count of `3`, the statuses should read `ready, ready, idle, idle, idle`; for `0`, all five should be idle. The document count must be a non-negative safe integer; invalid values throw a `RangeError` instead of marking stages as ready. This checks the stage model only. There is no browser UI or bundled test runner for the TypeScript starter. Its outputs are separate from the Python/Streamlit app.
 
 ## Quickstart & Run Commands
 
