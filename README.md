@@ -136,6 +136,10 @@ python -m pytest -q
 
 [GitHub Actions](.github/workflows/ci.yml) runs those Python checks and a separate Node 24 smoke check for the dependency-free TypeScript stage model. The jobs do not download Ollama models. To exercise actual inference, follow the Streamlit walkthrough with the sample FAQ; the portfolio preview is not a live service or benchmark.
 
+### Check a custom FAQ before starting Streamlit
+
+Run `DATA_FILE=/absolute/path/to/faqs.txt python doctor.py` from the repository root to check the file you plan to index. The `Configured FAQ corpus` check reads that path and validates the blocks using the ingestion parser. A missing or invalid corpus fails the check; a missing `.env` only warns because you can supply settings through the shell or use defaults. A valid corpus does not mean the Ollama checks passed: check the separate model status before starting the app.
+
 ### Embedding diagnostics
 
 Ollama must return one finite, nonzero vector per input, with a consistent
