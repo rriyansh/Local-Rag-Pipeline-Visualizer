@@ -4,6 +4,17 @@ An educational retrieval-augmented generation (RAG) pipeline visualizer. Its dep
 
 [Portfolio case study and preview](https://iamreyansh.online/projects/local-rag-pipeline-visualizer)
 
+## Technology stack
+
+| Layer | Implementation |
+| --- | --- |
+| Local walkthrough | Python and Streamlit run the interactive FAQ demo in [`app.py`](app.py). |
+| Embeddings and answers | [The Ollama client](llm.py) calls the configured embedding and chat models. Running live chat requires a reachable Ollama service and installed models; point it at a local endpoint to keep text on your machine. |
+| Retrieval | [Chroma and NumPy](vector_store.py) provide vector storage and retrieval support; the application shows the evidence used to answer. |
+| Stage model | [`src/pipeline.ts`](src/pipeline.ts) is dependency-free TypeScript for representing stage state. It does not run retrieval, generate answers, or ship a JavaScript UI. |
+
+See [Python dependencies](requirements.txt) for the runtime installation.
+
 ## Pick the right entry point
 
 | I want to… | Start here | Needs a model? |
