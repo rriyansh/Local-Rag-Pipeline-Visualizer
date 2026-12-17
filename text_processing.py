@@ -85,7 +85,7 @@ def tokenize(text):
 
 def token_kind(token):
     categories = {unicodedata.category(char)[0] for char in token}
-    if categories <= {"N"}:
+    if categories and categories <= {"N"}:
         return "number"
     if categories & {"L", "M"}:
         return "word"
@@ -95,5 +95,6 @@ def token_kind(token):
 def token_stats(tokens):
     counts = {"word": 0, "number": 0, "symbol": 0}
     for token in tokens:
-        counts[token_kind(token)] += 1
+        if token:
+            counts[token_kind(token)] += 1
     return counts
