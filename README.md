@@ -109,6 +109,10 @@ python -m streamlit run app.py
 
 Open the local Streamlit URL, go to **Knowledge base**, and choose **Build index**. Then return to **Chat** and ask “How do I reset my password?” The checked-in FAQ is sample data, not policy or production data. Set `DATA_FILE` in `.env` if you intend to edit and save your own corpus; building the index from the editor can update that file. Local Chroma state is written to the ignored `chroma_db/` directory by default.
 
+While generating, the app shows a progress message and keeps draft tokens off-screen until
+the response finishes and passes its existing checks. Rejected or link-filtered drafts are
+not shown in the token trace.
+
 If Ollama is unavailable, the app renders a setup message rather than attempting to answer with a hosted model. The default Streamlit and Ollama addresses are loopback. Use `python doctor.py` to check configured services and model availability.
 
 Separate FAQ entries with a blank line. Blank lines containing spaces or tabs also work, regardless of the editor’s line endings. See the [changelog](CHANGELOG.md) for release notes.
