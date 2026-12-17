@@ -99,3 +99,53 @@ def test_chat_history_and_traces_remain_readable_when_new_answers_are_unavailabl
         assert len(app.chat_input) == 1
         assert sum(message.value == "Tea and biscuits." for message in app.markdown) == 1
         st.cache_data.clear()
+
+
+def test_rejected_draft_is_never_rendered_or_saved():
+    from contextlib import ExitStack
+    from types import SimpleNamespace
+
+    import streamlit as st
+    from streamlit.delta_generator import DeltaGenerator
+
+    path = Path(__file__).resolve().parents[1] / "app.py"
+    draft = "Unreviewed draft sentinel."
+    sent = []
+    original = DeltaGenerator.markdown
+
+    def markdown(self, body, *args, **kwargs):
+        sent.append(str(body))
+        return original(self, body, *args, **kwargs)
+
+    def generate(messages, record):
+        from config import NO_ANSWER_MARKER
+
+        record.pieces.append(draft)
+        yield draft
+        record.pieces.append(NO_ANSWER_MARKER)
+        yield NO_ANSWER_MARKER
+
+    with ExitStack() as stack:
+        for name, value in {
+            "llm.health_check": HealthStatus(True, "ok"),
+            "llm.embed": SimpleNamespace(vector=[1.0]),
+            "vector_store.index_problem": None,
+            "vector_store.load_points": [],
+            "vector_store.retrieve": [SimpleNamespace(relevant=True)],
+            "vector_store.build_views": ([], []),
+            "rag.build_messages": [{"content": "system"}, {"content": "user"}],
+            "ui_components.render_embedding": None,
+            "ui_components.render_retrieval": None,
+        }.items():
+            stack.enter_context(patch(name, return_value=value))
+        stack.enter_context(patch("llm.stream_chat", side_effect=generate))
+        stack.enter_context(patch.object(DeltaGenerator, "markdown", markdown))
+        st.cache_data.clear()
+        app = AppTest.from_file(path).run(timeout=20)
+        app.chat_input[0].set_value("What is on the menu?").run(timeout=20)
+        assert not app.exception
+        result = app.session_state.history[-1]
+        assert result["trace"].outcome == "refused"
+        assert not result["trace"].record.pieces
+        assert not any(draft in value for value in sent)
+        st.cache_data.clear()

@@ -147,21 +147,24 @@ def run_pipeline(trace, t, settings):
     trace.record = llm.GenerationRecord()
     placeholder = st.empty()
     placeholder.caption(t("generating"))
-    buffer = ""
-    with rag.timed(trace, "s7"):
-        for piece in llm.stream_chat(trace.messages, trace.record):
-            buffer += piece
-            if config.NO_ANSWER_MARKER.startswith(buffer.strip()):
-                continue
-            placeholder.markdown(security.strip_links(buffer) + " ▌")
+    # Stream internally for timings, but never send unreviewed model text to the browser.
+    try:
+        with rag.timed(trace, "s7"):
+            final = "".join(llm.stream_chat(trace.messages, trace.record)).strip()
+    except Exception:
+        trace.record.pieces.clear()
+        placeholder.empty()
+        raise
 
-    final = buffer.strip()
     refused = (
         not final
         or config.NO_ANSWER_MARKER in final
         or security.leaks_prompt(final, trace.messages[0]["content"])
     )
     answer = t("refusal") if refused else security.strip_links(final)
+    # Trace panels must not expose refused drafts or text removed from the answer.
+    if refused or answer != final:
+        trace.record.pieces.clear()
     placeholder.markdown(answer)
 
     with st.status(t("s7"), expanded=True) as box:
