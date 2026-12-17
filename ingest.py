@@ -68,13 +68,13 @@ def parse_chunks(text):
 
 def title_of(block):
     first = block.splitlines()[0].strip()
-    title = first[2:].strip() if first[:2].upper() == "Q:" else first
+    title = (first[2:].strip() if first[:2].upper() == "Q:" else first) or "Untitled FAQ"
     return title[:120]
 
 
 def read_data_file():
     try:
-        return config.DATA_FILE.read_text(encoding="utf-8")
+        return config.DATA_FILE.read_text(encoding="utf-8-sig")
     except FileNotFoundError:
         return ""
 
