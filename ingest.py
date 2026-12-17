@@ -74,7 +74,7 @@ def title_of(block):
 
 def read_data_file():
     try:
-        return config.DATA_FILE.read_text(encoding="utf-8")
+        return config.DATA_FILE.read_text(encoding="utf-8-sig")
     except FileNotFoundError:
         return ""
 
