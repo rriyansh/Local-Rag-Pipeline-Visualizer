@@ -68,7 +68,7 @@ def parse_chunks(text):
 
 def title_of(block):
     first = block.splitlines()[0].strip()
-    title = first[2:].strip() if first[:2].upper() == "Q:" else first
+    title = (first[2:].strip() if first[:2].upper() == "Q:" else first) or "Untitled FAQ"
     return title[:120]
 
 
