@@ -69,6 +69,8 @@ def collection_info():
 
 
 def replace_collection(texts, embeddings, titles):
+    if not texts or len(texts) != len(embeddings) or len(texts) != len(titles):
+        raise ValueError("FAQ texts, embeddings, and titles must be nonempty and have the same length.")
     db = _db()
     try:
         db.delete_collection(config.COLLECTION)
