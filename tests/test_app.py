@@ -152,3 +152,27 @@ def test_rejected_draft_is_never_rendered_or_saved(blank_after_filtering):
         assert not result["trace"].record.pieces
         assert not any(draft in value for value in sent)
         st.cache_data.clear()
+
+
+def test_unreadable_faq_reports_error_and_cannot_be_replaced(tmp_path):
+    import streamlit as st
+
+    source = tmp_path / "faq.txt"
+    original = b"not UTF-8: \xff\n"
+    source.write_bytes(original)
+    path = Path(__file__).resolve().parents[1] / "app.py"
+
+    with (
+        patch("config.DATA_FILE", source),
+        patch("llm.health_check", return_value=HealthStatus(True, "ok")),
+        patch("vector_store.index_problem", return_value=None),
+    ):
+        st.cache_data.clear()
+        app = AppTest.from_file(path).run(timeout=20)
+        app.radio(key="view").set_value("kb").run(timeout=20)
+        assert not app.exception
+        assert app.error
+        assert not app.text_area
+        assert not any(button.label == "Build index" for button in app.button)
+        assert source.read_bytes() == original
+        st.cache_data.clear()
