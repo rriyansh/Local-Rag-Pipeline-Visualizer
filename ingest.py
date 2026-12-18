@@ -3,6 +3,8 @@ from __future__ import annotations
 import os
 import re
 from dataclasses import dataclass, field
+from pathlib import Path
+from tempfile import NamedTemporaryFile
 
 import numpy as np
 
@@ -85,9 +87,18 @@ def read_data_file():
 
 def save_data_file(text):
     config.DATA_FILE.parent.mkdir(parents=True, exist_ok=True)
-    temporary = config.DATA_FILE.with_suffix(".tmp")
-    temporary.write_text(text, encoding="utf-8")
-    os.replace(temporary, config.DATA_FILE)
+    temporary = None
+    try:
+        with NamedTemporaryFile(
+            mode="w", encoding="utf-8", dir=config.DATA_FILE.parent,
+            prefix=".faq-", suffix=".tmp", delete=False,
+        ) as handle:
+            temporary = Path(handle.name)
+            handle.write(text)
+        os.replace(temporary, config.DATA_FILE)
+    finally:
+        if temporary is not None:
+            temporary.unlink(missing_ok=True)
 
 
 def prepare(blocks):
