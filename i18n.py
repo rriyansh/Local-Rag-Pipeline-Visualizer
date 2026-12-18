@@ -16,7 +16,7 @@ ANSWER_RULES = {
 STRINGS = {
     "en": {
         "app_title": "Local RAG Pipeline Visualizer V2.1",
-        "app_caption": "100% offline: Ollama + ChromaDB. Answers come only from your local FAQ data.",
+        "app_caption": "Answers use your local FAQs. Ollama runs on this computer by default.",
         "tab_chat": "Chat",
         "tab_kb": "Knowledge base",
         "tab_guide": "How it works",
@@ -154,7 +154,7 @@ STRINGS = {
     },
     "hinglish": {
         "app_title": "Local RAG Pipeline Visualizer V2.1",
-        "app_caption": "100% offline: Ollama + ChromaDB. Jawab sirf aapke local FAQ data se aate hain.",
+        "app_caption": "Jawab aapke local FAQs se aate hain. Default mein Ollama isi computer par chalta hai.",
         "tab_chat": "Chat",
         "tab_kb": "Knowledge base",
         "tab_guide": "Ye kaise kaam karta hai",
@@ -292,7 +292,7 @@ STRINGS = {
     },
     "es": {
         "app_title": "Local RAG Pipeline Visualizer V2.1",
-        "app_caption": "100% sin conexión: Ollama + ChromaDB. Las respuestas salen solo de tus FAQ locales.",
+        "app_caption": "Las respuestas usan tus preguntas frecuentes locales. Ollama se ejecuta en este equipo de forma predeterminada.",
         "tab_chat": "Chat",
         "tab_kb": "Base de conocimiento",
         "tab_guide": "Cómo funciona",
@@ -430,7 +430,7 @@ STRINGS = {
     },
     "hi": {
         "app_title": "Local RAG Pipeline Visualizer V2.1",
-        "app_caption": "100% ऑफ़लाइन: Ollama + ChromaDB. उत्तर केवल आपके लोकल FAQ डेटा से आते हैं।",
+        "app_caption": "उत्तर आपके लोकल FAQ से आते हैं। डिफ़ॉल्ट रूप से Ollama इसी कंप्यूटर पर चलता है।",
         "tab_chat": "चैट",
         "tab_kb": "नॉलेज बेस",
         "tab_guide": "यह कैसे काम करता है",
