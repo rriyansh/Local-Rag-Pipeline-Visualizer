@@ -1,6 +1,7 @@
 from pathlib import Path
 from unittest.mock import patch
 
+import pytest
 from streamlit.testing.v1 import AppTest
 
 from llm import HealthStatus
@@ -101,7 +102,8 @@ def test_chat_history_and_traces_remain_readable_when_new_answers_are_unavailabl
         st.cache_data.clear()
 
 
-def test_rejected_draft_is_never_rendered_or_saved():
+@pytest.mark.parametrize("blank_after_filtering", [False, True])
+def test_rejected_draft_is_never_rendered_or_saved(blank_after_filtering):
     from contextlib import ExitStack
     from types import SimpleNamespace
 
@@ -109,7 +111,7 @@ def test_rejected_draft_is_never_rendered_or_saved():
     from streamlit.delta_generator import DeltaGenerator
 
     path = Path(__file__).resolve().parents[1] / "app.py"
-    draft = "Unreviewed draft sentinel."
+    draft = "![Unreviewed draft sentinel.](https://example.invalid/image.png)" if blank_after_filtering else "Unreviewed draft sentinel."
     sent = []
     original = DeltaGenerator.markdown
 
@@ -122,8 +124,9 @@ def test_rejected_draft_is_never_rendered_or_saved():
 
         record.pieces.append(draft)
         yield draft
-        record.pieces.append(NO_ANSWER_MARKER)
-        yield NO_ANSWER_MARKER
+        if not blank_after_filtering:
+            record.pieces.append(NO_ANSWER_MARKER)
+            yield NO_ANSWER_MARKER
 
     with ExitStack() as stack:
         for name, value in {
