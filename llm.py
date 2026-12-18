@@ -115,7 +115,7 @@ def embed_batch(texts, size=16):
     started = time.perf_counter()
     vectors = []
     total_tokens = 0
-    counted = False
+    counted = bool(texts)
     dimension = None
     for start in range(0, len(texts), size):
         inputs = texts[start : start + size]
@@ -123,9 +123,10 @@ def embed_batch(texts, size=16):
         batch, dimension = _validated_embeddings(response, len(inputs), dimension)
         vectors.extend(batch)
         count = getattr(response, "prompt_eval_count", None)
-        if count is not None:
+        if type(count) is int and count >= 0:
             total_tokens += count
-            counted = True
+        else:
+            counted = False
     millis = (time.perf_counter() - started) * 1000
     return BatchEmbedding(
         vectors=vectors,
