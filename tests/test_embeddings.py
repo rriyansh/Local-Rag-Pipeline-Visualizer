@@ -110,3 +110,18 @@ def test_invalid_replacement_never_opens_existing_index(monkeypatch, texts, vect
     with pytest.raises(ValueError, match="nonempty and have the same length"):
         vector_store.replace_collection(texts, vectors, titles)
     open_db.assert_not_called()
+
+
+@pytest.mark.parametrize("vectors", [
+    [[1.0], [0.0, 1.0]],
+    [[1.0, 0.0], [0.0, 0.0]],
+    [[1.0], [float("nan")]],
+    [[1.0], [10**400]],
+    [[1.0], [1e-50]],
+])
+def test_invalid_chroma_vectors_do_not_touch_the_existing_collection(monkeypatch, vectors):
+    open_db = Mock()
+    monkeypatch.setattr(vector_store, "_db", open_db)
+    with pytest.raises(ValueError, match="FAQ embeddings"):
+        vector_store.replace_collection(["first", "second"], vectors, ["One", "Two"])
+    open_db.assert_not_called()
