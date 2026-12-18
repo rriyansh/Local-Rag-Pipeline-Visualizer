@@ -137,8 +137,8 @@ def render_generation(tr, t, show_help):
     columns = st.columns(4)
     columns[0].metric(t("p_tokens"), _na(record.prompt_tokens))
     columns[1].metric(t("o_tokens"), _na(record.output_tokens))
-    columns[2].metric(t("speed"), f"{speed:.1f}" if speed else "n/a")
-    columns[3].metric(t("seconds"), f"{record.total_seconds:.2f}" if record.total_seconds else "n/a")
+    columns[2].metric(t("speed"), f"{speed:.1f}" if speed is not None else "n/a")
+    columns[3].metric(t("seconds"), f"{record.total_seconds:.2f}" if record.total_seconds is not None else "n/a")
     if record.pieces:
         st.markdown(f"**{t('pieces')}**")
         shown = [piece.replace("\n", "\\n") for piece in record.pieces[:200]]
@@ -217,7 +217,8 @@ def render_index_split(report, t, show_help):
 def render_index_clean(report, t, show_help):
     _explain(t, "ie2", show_help)
     sample = report.chunks[0]
-    st.markdown(f"**{t('raw')}** · {sample.title}")
+    st.markdown(f"**{t('raw')}**")
+    st.text(sample.title)
     st.code(sample.raw, language=None, wrap_lines=True)
     st.markdown(f"**{t('cleaned')}**")
     st.code(sample.cleaned, language=None, wrap_lines=True)
