@@ -161,7 +161,9 @@ def run_pipeline(trace, t, settings):
         or config.NO_ANSWER_MARKER in final
         or security.leaks_prompt(final, trace.messages[0]["content"])
     )
-    answer = t("refusal") if refused else security.strip_links(final)
+    sanitized = security.strip_links(final)
+    refused = refused or not sanitized.strip()
+    answer = t("refusal") if refused else sanitized
     # Trace panels must not expose refused drafts or text removed from the answer.
     if refused or answer != final:
         trace.record.pieces.clear()
@@ -181,7 +183,7 @@ def answer_query(query, t, settings):
         st.markdown(history[-1]["content"])
 
     started = time.perf_counter()
-    now = time.time()
+    now = time.monotonic()
     stamps = st.session_state.setdefault("request_times", [])
     verdict = security.inspect(query)
     if verdict.allowed:
@@ -247,7 +249,11 @@ def render_kb(t, status, settings):
     st.caption(t("kb_stats", count=vector_store.count(), model=config.EMBED_MODEL))
     # Streamlit clears widget-bound state when the user switches views.
     if "kb_draft" not in st.session_state:
-        st.session_state.kb_draft = ingest.read_data_file()
+        try:
+            st.session_state.kb_draft = ingest.read_data_file()
+        except (OSError, ValueError) as exc:
+            st.error(t("err_runtime", error=str(exc)))
+            return
     if "kb_text" not in st.session_state:
         st.session_state.kb_text = st.session_state.kb_draft
     text = st.text_area(

@@ -25,3 +25,16 @@ class DoctorCorpusTest(TestCase):
 
         with patch.object(Path, "exists", exists_without_dotenv):
             self.assertTrue(all(check_files()))
+
+    def test_corpus_validation_matches_ingest_for_bom_and_unusable_text(self):
+        from ingest import MAX_FILE_BYTES
+
+        with TemporaryDirectory() as directory:
+            corpus = Path(directory) / "faq.txt"
+            with patch.object(config, "DATA_FILE", corpus):
+                for text, usable in (("Q: A real question", True), ("🧪", False), ("", False)):
+                    with self.subTest(text=text):
+                        corpus.write_text(text, encoding="utf-8-sig")
+                        self.assertEqual(all(check_files()), usable)
+                corpus.write_bytes(b"X" * (MAX_FILE_BYTES + 1))
+                self.assertFalse(all(check_files()))

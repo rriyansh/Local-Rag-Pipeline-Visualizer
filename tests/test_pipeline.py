@@ -87,3 +87,18 @@ def test_parse_chunks_handles_indented_blank_lines_and_line_endings(newline):
         "Q: a\nA: first answer",
         "Q: b\nA: second answer",
     ]
+
+
+@pytest.mark.parametrize("endpoint", ["", "localhost", "http://", "http://[", "http://localhost:bad", "http://localhost:0"])
+def test_invalid_ollama_endpoints_are_reported_even_with_remote_opt_in(monkeypatch, endpoint):
+    import config
+    import llm
+
+    monkeypatch.setattr(config, "OLLAMA_HOST", endpoint)
+    monkeypatch.setattr(config, "ALLOW_REMOTE_OLLAMA", True)
+    assert security.check_host(endpoint)
+    assert llm.health_check().code == "host"
+
+
+def test_ollama_loopback_ipv6_is_supported():
+    assert security.check_host("http://[::1]:11434") is None

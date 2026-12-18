@@ -42,3 +42,19 @@ def test_stream_missing_terminal_chunk_is_not_a_completed_answer(monkeypatch, ch
 
     assert record.output_tokens is None
     assert record.total_seconds is None
+
+
+def test_finished_stream_releases_its_iterator_immediately(monkeypatch):
+    closed = []
+
+    def stream():
+        try:
+            yield chunk("last", done=True)
+            pytest.fail("terminal chunk must not be read past")
+        finally:
+            closed.append(True)
+
+    iterator = stream()
+    monkeypatch.setattr(llm, "client", lambda: SimpleNamespace(chat=lambda **kwargs: iterator))
+    assert list(llm.stream_chat([], llm.GenerationRecord())) == ["last"]
+    assert closed == [True]

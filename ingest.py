@@ -76,7 +76,11 @@ def title_of(block):
 
 def read_data_file():
     try:
-        return config.DATA_FILE.read_text(encoding="utf-8-sig")
+        with config.DATA_FILE.open("rb") as source:
+            raw = source.read(MAX_FILE_BYTES + 1)
+        if len(raw) > MAX_FILE_BYTES:
+            raise ValueError(f"File is larger than {MAX_FILE_BYTES} bytes.")
+        return raw.decode("utf-8-sig")
     except FileNotFoundError:
         return ""
 

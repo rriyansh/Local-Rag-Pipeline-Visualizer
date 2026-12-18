@@ -1,5 +1,4 @@
 import importlib
-import py_compile
 import sys
 from pathlib import Path
 
@@ -52,8 +51,9 @@ def check_files():
             results.append(report(False, name, "missing or empty, write this file again"))
             continue
         try:
-            py_compile.compile(str(path), doraise=True)
-            lines = len(path.read_text(encoding="utf-8").splitlines())
+            source = path.read_bytes()
+            compile(source, str(path), "exec")
+            lines = len(source.splitlines())
             results.append(report(True, name, f"{lines} lines"))
         except Exception as exc:
             last = str(exc).strip().splitlines()[-1][:140]
@@ -62,14 +62,20 @@ def check_files():
         return results
     try:
         import config
-        from ingest import parse_chunks
+        from ingest import MAX_FILE_BYTES, parse_chunks, prepare
 
         corpus = config.DATA_FILE
-        chunks = parse_chunks(corpus.read_text(encoding="utf-8"))
+        with corpus.open("rb") as source:
+            raw = source.read(MAX_FILE_BYTES + 1)
+        if len(raw) > MAX_FILE_BYTES:
+            raise ValueError(f"File is larger than {MAX_FILE_BYTES} bytes.")
+        chunks = prepare(parse_chunks(raw.decode("utf-8-sig")))
+        if not chunks:
+            raise ValueError("No usable text after cleaning.")
     except (OSError, ValueError) as exc:
         results.append(report(False, "Configured FAQ corpus", str(exc)[:160]))
     else:
-        results.append(report(True, "Configured FAQ corpus", f"{len(chunks)} blocks in {corpus}"))
+        results.append(report(True, "Configured FAQ corpus", f"{len(chunks)} usable blocks in {corpus}"))
     if not (BASE / ".env").exists():
         results.append(report(False, ".env", "optional; using environment and defaults", warn=True))
     return results

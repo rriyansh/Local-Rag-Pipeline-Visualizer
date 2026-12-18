@@ -125,6 +125,14 @@ open one stage, such as Retrieval, without expanding every chart and prompt
 from conversation history. Stages that were not reached do not appear in the
 selector. A closed inspector does not render any stage details.
 
+### What an answer trace contains
+
+The Cleaning stage includes the original question and the masked version so
+you can compare them. Retrieval and Prompt may show FAQ passages. Review
+those panels before sharing screenshots or logs, even if the generated answer
+contains no personal details. Loopback Ollama is the default; opting into a
+remote endpoint sends embeddings input and chat context to that server.
+
 ## Read a failed retrieval trace
 
 If Ollama disconnects or the FAQ index needs rebuilding, Chat pauses new questions but keeps this session’s answers and pipeline traces available to review. Chat history is not saved after you close the session.
