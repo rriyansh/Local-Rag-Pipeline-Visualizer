@@ -155,6 +155,11 @@ python -m pytest -q
 
 Run `DATA_FILE=/absolute/path/to/faqs.txt python doctor.py` from the repository root to check the file you plan to index. The `Configured FAQ corpus` check reads that path and validates the blocks using the ingestion parser. A missing or invalid corpus fails the check; a missing `.env` only warns because you can supply settings through the shell or use defaults. A valid corpus does not mean the Ollama checks passed: check the separate model status before starting the app.
 
+**Editing the source file does not refresh search.** After changing an FAQ in
+your editor, use **Build index** in the Knowledge base or run `python ingest.py`
+to rebuild. Use the stored chunk count and retrieval self-test to confirm the
+new index is ready instead of relying on the editor save alone.
+
 ### Embedding diagnostics
 
 Ollama must return one finite, nonzero vector per input, with a consistent
