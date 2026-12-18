@@ -1,5 +1,4 @@
 import importlib
-import py_compile
 import sys
 from pathlib import Path
 
@@ -52,8 +51,9 @@ def check_files():
             results.append(report(False, name, "missing or empty, write this file again"))
             continue
         try:
-            py_compile.compile(str(path), doraise=True)
-            lines = len(path.read_text(encoding="utf-8").splitlines())
+            source = path.read_bytes()
+            compile(source, str(path), "exec")
+            lines = len(source.splitlines())
             results.append(report(True, name, f"{lines} lines"))
         except Exception as exc:
             last = str(exc).strip().splitlines()[-1][:140]
