@@ -71,6 +71,12 @@ def collection_info():
 def replace_collection(texts, embeddings, titles):
     if not texts or len(texts) != len(embeddings) or len(texts) != len(titles):
         raise ValueError("FAQ texts, embeddings, and titles must be nonempty and have the same length.")
+    try:
+        matrix = np.asarray(embeddings, dtype=np.float32)
+    except (TypeError, ValueError, OverflowError) as exc:
+        raise ValueError("FAQ embeddings must have consistent numeric dimensions.") from exc
+    if matrix.ndim != 2 or not np.isfinite(matrix).all() or not np.any(matrix != 0, axis=1).all():
+        raise ValueError("FAQ embeddings must contain finite, nonzero vectors.")
     db = _db()
     try:
         db.delete_collection(config.COLLECTION)
@@ -83,7 +89,7 @@ def replace_collection(texts, embeddings, titles):
     collection.add(
         ids=[f"faq-{index}" for index in range(len(texts))],
         documents=texts,
-        embeddings=embeddings,
+        embeddings=matrix.tolist(),
         metadatas=[{"title": title} for title in titles],
     )
 
