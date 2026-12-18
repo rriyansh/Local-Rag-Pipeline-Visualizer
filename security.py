@@ -44,10 +44,17 @@ class Verdict:
 
 
 def check_host(host):
-    hostname = (urlparse(host).hostname or "").lower()
+    try:
+        endpoint = urlparse(host)
+        hostname = (endpoint.hostname or "").lower()
+        port = endpoint.port  # Parse and validate the optional port.
+    except ValueError:
+        return "invalid Ollama endpoint"
+    if not hostname or endpoint.scheme not in {"http", "https"} or port == 0:
+        return "invalid Ollama endpoint"
     if hostname in LOOPBACK_HOSTS or config.ALLOW_REMOTE_OLLAMA:
         return None
-    return hostname or host
+    return hostname
 
 
 def inspect(query):
