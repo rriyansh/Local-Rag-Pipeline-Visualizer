@@ -161,7 +161,9 @@ def run_pipeline(trace, t, settings):
         or config.NO_ANSWER_MARKER in final
         or security.leaks_prompt(final, trace.messages[0]["content"])
     )
-    answer = t("refusal") if refused else security.strip_links(final)
+    sanitized = security.strip_links(final)
+    refused = refused or not sanitized.strip()
+    answer = t("refusal") if refused else sanitized
     # Trace panels must not expose refused drafts or text removed from the answer.
     if refused or answer != final:
         trace.record.pieces.clear()
