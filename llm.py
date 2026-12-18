@@ -142,15 +142,20 @@ def stream_chat(messages, record):
         stream=True,
         options={"temperature": 0, "num_predict": config.MAX_NEW_TOKENS},
     )
-    for chunk in stream:
-        piece = chunk.message.content or ""
-        if piece:
-            record.pieces.append(piece)
-            yield piece
-        if chunk.done:
-            record.prompt_tokens = chunk.prompt_eval_count
-            record.output_tokens = chunk.eval_count
-            record.total_seconds = (chunk.total_duration or 0) / 1e9 or None
-            record.eval_seconds = (chunk.eval_duration or 0) / 1e9 or None
-            return
-    raise RuntimeError("Ollama ended the chat stream before the final done chunk.")
+    try:
+        for chunk in stream:
+            piece = chunk.message.content or ""
+            if piece:
+                record.pieces.append(piece)
+                yield piece
+            if chunk.done:
+                record.prompt_tokens = chunk.prompt_eval_count
+                record.output_tokens = chunk.eval_count
+                record.total_seconds = (chunk.total_duration or 0) / 1e9 or None
+                record.eval_seconds = (chunk.eval_duration or 0) / 1e9 or None
+                return
+        raise RuntimeError("Ollama ended the chat stream before the final done chunk.")
+    finally:
+        close = getattr(stream, "close", None)
+        if close is not None:
+            close()
